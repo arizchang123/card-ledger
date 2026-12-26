@@ -3,6 +3,8 @@
 A zero-server personal credit card **Credits & Action Queue** PWA backed by your private Google Sheet via Google Apps Script.
 
 - **$0 hosting & compute:** Static React + TypeScript PWA deployed on GitHub Pages + Google Apps Script JSON API bound to your private Sheet.
+- **Add & manage cards in-app:** Pick from a bundled, verified 2026 US card catalog (pre-filling current annual fees and selectable statement credits in one click) or add custom cards manually, plus edit fees, open dates, and closed/downgraded status.
+- **In-app catalog update review:** Automatically compares your active cards against the latest verified catalog and flags annual fee changes, updated credit schedules, new perks, and retired benefits without ever overwriting your custom valuations or tracking modes.
 - **Total control over data & quirks:** Built-in `period_overrides` support handles irregular schedules cleanly (e.g., Amex Platinum Uber Cash `12=35` → $15 Jan–Nov, $35 Dec, $200/yr) plus `effective_from` / `effective_to` dates for issuer refreshes.
 - **Customizable presentation:** Group by **Urgency**, **Card** (with YTD vs. Annual Fee ROI), **Cycle**, or **Flat**; toggle **Face Value vs. My Value**; switch **Comfort / Compact** density; tune the urgent window; and preview any date to inspect upcoming resets.
 - **Desktop + iOS Home Screen PWA:** Cache-first loads (`localStorage`), optimistic 1-tap check-offs with instant Undo, and 1-scan QR pairing from desktop to iPhone.
@@ -24,8 +26,20 @@ All personal data lives strictly in your own private Google Sheet—never in thi
 5. Open the Card Ledger web app, click **Demo · Connect**, paste your `/exec` URL and `API_SECRET`, and click **Test & Connect Sheet**.
 6. *(iPhone)* Click the connected status pill on desktop to display your **QR Pairing Code**, scan with iPhone Camera, open in Safari, and tap **Share → Add to Home Screen**.
 
+> **Upgrading from v1:** Redeploying the latest `Code.gs` adds atomic batch writes (`upsert_card_bundle`) when adding a card + multiple perks or applying catalog updates. Existing v1 deployments keep working automatically via a sequential fallback.
+
 ### Optional: Expiring Credits Email Reminders
 In Apps Script (**Triggers → Add Trigger**), attach a weekly or monthly time-driven trigger to `sendExpiringDigest` to receive an email summary of unused monthly credits expiring within 10 days.
+
+---
+
+## Keeping Card Data Current (`cardCatalog.json`)
+
+No major card issuer exposes a free public API for statement credits. Card Ledger keeps card templates current at **$0/mo** using a versioned catalog in [`src/data/cardCatalog.json`](src/data/cardCatalog.json) paired with automated monthly checks:
+
+- Every catalog entry carries `last_verified` and `source_url` pointing directly to the official issuer page, plus `retired_credits` metadata for discontinued perks.
+- [`scripts/audit-catalog.mjs`](scripts/audit-catalog.mjs) validates the catalog schema, flags cards older than 60 days, detects credits approaching or past `effective_to`, verifies issuer URLs, and cross-checks annual fees against open public datasets.
+- [`.github/workflows/catalog-audit.yml`](.github/workflows/catalog-audit.yml) runs automatically on the 1st of each month (and on demand via `workflow_dispatch`) and opens/updates a `catalog-audit` GitHub Issue whenever updates or re-verifications are needed.
 
 ---
 
@@ -43,10 +57,11 @@ All tabs are read and written **by header name**, so you can reorder columns or 
 | `owner` | `P1` | Useful for multi-player setups |
 | `status` | `active` | `active`, `closed`, or `downgraded` |
 | `open_date` | `2022-03-15` | `YYYY-MM-DD` (anchors `anniversary` resets) |
-| `annual_fee` | `695` | Used for YTD fee-offset summary |
+| `annual_fee` | `895` | Used for YTD fee-offset summary |
 | `af_due_month` | `3` | Optional `1`–`12` |
 | `accent` | `#3F4B5B` | Optional hex swatch |
 | `notes` | — | Optional notes |
+| `catalog_id` | `amex-platinum` | Optional catalog link for fee/perk update checks |
 
 ### `Credits`
 | Column | Example | Notes |
@@ -76,10 +91,11 @@ All tabs are read and written **by header name**, so you can reorder columns or 
 
 ```bash
 npm install
-npm run dev       # Start local dev server
-npm test          # Run Vitest unit tests
-npm run build     # Type-check and build production bundle
+npm run dev            # Start local dev server
+npm run catalog:audit  # Validate cardCatalog.json schema & freshness
+npm test               # Run Vitest unit tests
+npm run build          # Type-check and build production bundle
 ```
 
 ### Enabling GitHub Pages (one-time)
-In your GitHub repo **Settings → Pages → Build and deployment**, select **Source: GitHub Actions**. Every push to `main` automatically runs tests and deploys to `https://<username>.github.io/card-ledger/`.
+In your GitHub repo **Settings → Pages → Build and deployment**, select **Source: GitHub Actions**. Every push to `main` automatically runs catalog validation, unit tests, and deploys to `https://<username>.github.io/card-ledger/`.

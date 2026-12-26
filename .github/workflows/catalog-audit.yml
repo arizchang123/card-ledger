@@ -1,0 +1,90 @@
+name: Monthly Card Catalog Audit
+
+on:
+  schedule:
+    # Run on the 1st of every month at 16:00 UTC (8–9am PT)
+    - cron: '0 16 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run catalog freshness, URL, and fee cross-check audit
+        run: |
+          node scripts/audit-catalog.mjs \
+            --max-age-days 60 \
+            --check-urls \
+            --cross-check-fees \
+            --out-json /tmp/catalog-audit.json \
+            --markdown
+
+      - name: Open or update monthly audit issue when findings exist
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('node:fs');
+            const audit = JSON.parse(fs.readFileSync('/tmp/catalog-audit.json', 'utf8'));
+            if (!audit.hasFindings && context.eventName !== 'workflow_dispatch') {
+              core.info('No catalog audit findings this month.');
+              return;
+            }
+
+            const monthKey = audit.todayIso.slice(0, 7);
+            const title = `Monthly Card Catalog Audit (${monthKey})`;
+            const label = 'catalog-audit';
+
+            try {
+              await github.rest.issues.getLabel({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: label,
+              });
+            } catch {
+              await github.rest.issues.createLabel({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: label,
+                color: 'd97706',
+                description: 'Automated monthly credit card fee & perk catalog audit',
+              });
+            }
+
+            const openIssues = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: label,
+            });
+
+            const existing = openIssues.data.find((i) => i.title === title);
+            if (existing) {
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body: audit.markdown,
+              });
+              core.info(`Updated existing audit issue #${existing.number}`);
+            } else {
+              const created = await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body: audit.markdown,
+                labels: [label],
+              });
+              core.info(`Created audit issue #${created.data.number}`);
+            }
