@@ -31,32 +31,47 @@ interface UpsertCardResponse extends ApiEnvelope {
 
 const DEFAULT_TIMEOUT_MS = 18_000;
 
+export function normalizeAppsScriptUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  // Strip Google multi-login segment (/macros/u/1/s/... -> /macros/s/...) which breaks anonymous CORS.
+  return trimmed.replace(/\/macros\/u\/\d+\/s\//, '/macros/s/');
+}
+
 async function postAction<T extends ApiEnvelope>(
   config: Pick<SyncConfig, 'endpointUrl' | 'secret'>,
   action: string,
   payload?: Record<string, unknown>,
 ): Promise<T> {
-  const url = config.endpointUrl.trim();
+  const url = normalizeAppsScriptUrl(config.endpointUrl);
   if (!url) {
     throw new Error('Apps Script Web App URL is empty.');
+  }
+  if (/\/dev(\?|$)/.test(url)) {
+    throw new Error(
+      'You pasted a /dev test URL. Use Deploy -> New deployment -> Web app and copy the /exec URL instead.',
+    );
+  }
+  if (url.includes('/a/macros/')) {
+    throw new Error(
+      'This URL belongs to a Google Workspace domain (/a/macros/...), which often blocks external CORS access. Host the Sheet on a personal Gmail account instead.',
+    );
   }
 
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
 
   try {
-    // Use text/plain to keep this a CORS simple request (Apps Script does not serve OPTIONS preflight).
+    // Pass a plain string body with no custom headers (defaults to text/plain;charset=UTF-8)
+    // and credentials: 'omit' so Apps Script handles the request without CORS preflight or multi-login redirects.
     const response = await fetch(url, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'text/plain;charset=utf-8',
-      },
       body: JSON.stringify({
         secret: config.secret.trim(),
         action,
         payload: payload ?? {},
       }),
       redirect: 'follow',
+      credentials: 'omit',
       signal: controller.signal,
     });
 
@@ -81,6 +96,11 @@ async function postAction<T extends ApiEnvelope>(
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw new Error('Google Sheets sync timed out. Please try again.');
+    }
+    if (err instanceof TypeError && /fetch|load failed|network/i.test(err.message)) {
+      throw new Error(
+        'Network/CORS error ("Failed to fetch"). Open your /exec URL in an Incognito tab: if it asks to sign in, redeploy with "Who has access: Anyone" (not "Anyone with a Google account"); if it shows an error page, save Code.gs and create a New deployment.',
+      );
     }
     throw err;
   } finally {

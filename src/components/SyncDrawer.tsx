@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import { Check, Copy, Link2, RefreshCw, Unplug, X } from 'lucide-react';
 import appsScriptSource from '../../apps-script/Code.gs?raw';
 import type { SyncConfig } from '../types';
-import { buildPairingUrl, pingSheet } from '../lib/api';
+import { buildPairingUrl, normalizeAppsScriptUrl, pingSheet } from '../lib/api';
 
 interface SyncDrawerProps {
   syncConfig: SyncConfig | null;
@@ -79,7 +79,7 @@ export function SyncDrawer({
   async function handleConnectSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    const trimmedUrl = endpointUrl.trim();
+    const trimmedUrl = normalizeAppsScriptUrl(endpointUrl);
     const trimmedSecret = secret.trim();
     if (!trimmedUrl || !trimmedSecret) {
       setError('Please enter both your Apps Script Web App URL and API Secret.');
