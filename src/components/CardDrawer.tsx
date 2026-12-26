@@ -15,15 +15,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
-  Drawer,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerPanel,
-  DrawerPopup,
-  DrawerTitle,
-} from '@/components/ui/drawer';
-import {
   Empty,
   EmptyContent,
   EmptyDescription,
@@ -38,7 +29,6 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTab } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
-import { useIsMobile } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 import type {
   Card,
@@ -60,6 +50,15 @@ import {
   searchCatalogCards,
 } from '../lib/catalog';
 import { formatCurrency, parseIsoDate } from '../lib/periods';
+import {
+  ResponsiveModal,
+  ResponsiveModalDescription,
+  ResponsiveModalFooter,
+  ResponsiveModalHeader,
+  ResponsiveModalPanel,
+  ResponsiveModalPopup,
+  ResponsiveModalTitle,
+} from './ResponsiveModal';
 
 export type CardDrawerTab = 'wallet' | 'catalog' | 'custom' | 'edit' | 'updates';
 
@@ -125,21 +124,11 @@ export function CardDrawer({
   onAddCardWithCredits,
   onApplyCatalogDiff,
 }: CardDrawerProps) {
-  const isMobile = useIsMobile();
-
   return (
-    <Drawer
-      open={open}
-      onOpenChange={onOpenChange}
-      position={isMobile ? 'bottom' : 'right'}
-    >
-      <DrawerPopup
-        variant={isMobile ? 'default' : 'inset'}
-        showBar={isMobile}
-        showCloseButton={!isMobile}
-        className={cn(
-          isMobile ? '[--drawer-height:min(92dvh,800px)]' : 'sm:max-w-xl',
-        )}
+    <ResponsiveModal open={open} onOpenChange={onOpenChange}>
+      <ResponsiveModalPopup
+        desktopClassName="sm:max-w-xl h-[min(86dvh,760px)]"
+        mobileClassName="[--drawer-height:min(92dvh,800px)]"
       >
         <CardDrawerContent
           key={`${initialView}:${editCardId ?? 'none'}:${open ? 'open' : 'closed'}`}
@@ -154,8 +143,8 @@ export function CardDrawer({
           onAddCardWithCredits={onAddCardWithCredits}
           onApplyCatalogDiff={onApplyCatalogDiff}
         />
-      </DrawerPopup>
-    </Drawer>
+      </ResponsiveModalPopup>
+    </ResponsiveModal>
   );
 }
 
@@ -457,21 +446,21 @@ function CardDrawerContent({
 
   return (
     <>
-      <DrawerHeader className="gap-1.5 pb-3">
-        <DrawerTitle className="pr-8 text-base font-semibold tracking-[-0.015em]">
+      <ResponsiveModalHeader className="gap-1.5 pb-3">
+        <ResponsiveModalTitle className="pr-8 text-base font-semibold tracking-[-0.015em]">
           {view === 'edit' && editingCard
             ? `Edit ${editingCard.short_name}`
             : selectedTemplate
               ? `Add ${selectedTemplate.name}`
               : 'Cards & Catalog'}
-        </DrawerTitle>
-        <DrawerDescription className="text-xs">
+        </ResponsiveModalTitle>
+        <ResponsiveModalDescription className="text-xs">
           {view === 'edit'
             ? 'Updates your Cards tab in Google Sheets (or local demo store)'
             : selectedTemplate
               ? `${selectedTemplate.issuer} · Verified ${selectedTemplate.last_verified}`
               : `${activeCards.length} active ${activeCards.length === 1 ? 'card' : 'cards'} · ${formatCurrency(totalActiveAf)}/yr total annual fees`}
-        </DrawerDescription>
+        </ResponsiveModalDescription>
 
         {view !== 'edit' && !selectedTemplate && (
           <div className="pt-2">
@@ -504,9 +493,9 @@ function CardDrawerContent({
             </Tabs>
           </div>
         )}
-      </DrawerHeader>
+      </ResponsiveModalHeader>
 
-      <DrawerPanel className="space-y-5">
+      <ResponsiveModalPanel className="space-y-5">
         {view === 'updates' && (
           <div className="space-y-4">
             <p className="text-xs leading-relaxed text-muted-foreground">
@@ -1255,10 +1244,10 @@ function CardDrawerContent({
             )}
           </form>
         )}
-      </DrawerPanel>
+      </ResponsiveModalPanel>
 
       {isFormView && (
-        <DrawerFooter>
+        <ResponsiveModalFooter>
           <Button
             variant="ghost"
             onClick={() => {
@@ -1288,7 +1277,7 @@ function CardDrawerContent({
                   ? `Add Card + ${selectedCreditsCount} ${selectedCreditsCount === 1 ? 'Credit' : 'Credits'}`
                   : 'Add Card'}
           </Button>
-        </DrawerFooter>
+        </ResponsiveModalFooter>
       )}
     </>
   );

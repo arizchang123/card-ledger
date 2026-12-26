@@ -80,10 +80,11 @@ npm run build          # tsc -b && vite build (production bundle -> dist/)
 │       ├── SummaryStrip.tsx     # 4-metric KPI strip (Remaining, Expiring, Captured Cycle, YTD vs Fees)
 │       ├── ControlBar.tsx       # Group/lens/sort controls, search, card/cycle filters, visibility chips
 │       ├── CreditRow.tsx        # Single credit action row (progress bar, urgency badge, 1-tap Use)
-│       ├── CreditDrawer.tsx     # Partial usage log, period history, and credit edit drawer
+│       ├── ResponsiveModal.tsx  # Desktop floating Dialog modal + mobile swipeable bottom Drawer shell
+│       ├── CreditDrawer.tsx     # Partial usage log, period history, and credit edit modal/sheet
 │       ├── CardDrawer.tsx       # Wallet, catalog picker, custom card, edit card, and catalog updates
-│       ├── SettingsDrawer.tsx   # Unified Settings drawer (General prefs/date preview + Sheet Sync/QR)
-│       └── ui/                  # coss ui / Base UI primitives (alert, badge, button, drawer, frame, etc.)
+│       ├── SettingsDrawer.tsx   # Unified Settings modal/sheet (General prefs/date preview + Sheet Sync/QR)
+│       └── ui/                  # coss ui / Base UI primitives (alert, badge, button, dialog, drawer, frame, etc.)
 ├── components.json              # coss ui registry (@coss) & path aliases
 ├── vite.config.ts               # Vite + Tailwind v4 + @ alias -> ./src
 ├── tsconfig.json / tsconfig.app.json / tsconfig.node.json
@@ -128,7 +129,7 @@ npm run build          # tsc -b && vite build (production bundle -> dist/)
 - **Visual language:** Editorial financial ledger aesthetic — warm stone/alabaster paper canvas (`--canvas: #f8f7f4` light, `#0e0e0d` dark), crisp elevated surfaces, translucent borders, emerald `--success` accents (`#0f7657` / `#10b981`), `Inter` sans + `Geist Mono` monospace. Always apply `tabular-nums` to currency, counts, percentages, and countdowns.
 - **Primitives & Base UI:** Prefer existing coss ui components in `src/components/ui/`. Add new ones via the `@coss` registry in `components.json`. Base UI uses the `render={<Component />}` prop for composition—**never** Radix's `asChild`.
 - **Theme sync:** `App.tsx` toggles both `document.documentElement.classList.toggle('dark', ...)` and `dataset.theme` (`'dark' | 'light'`) so Tailwind `dark:` variants and `[data-theme='dark']` stay aligned.
-- **Responsive drawers & forms:** Use `useIsMobile()` (`src/hooks/use-media-query.ts`, `max-md` = `< 800px`) to switch drawers between `position="bottom"` (`variant="default"`, `showBar`) on mobile and `position="right"` (`variant="inset"`, `showCloseButton`) on desktop. Reset internal drawer form state by keying inner `*DrawerContent` components rather than syncing via `useEffect`.
+- **Responsive modals & forms:** Use `ResponsiveModal` (`src/components/ResponsiveModal.tsx`, powered by `useIsMobile()` at `max-md` = `< 800px`) to render a centered floating `Dialog` modal over a blurred backdrop on desktop and a swipeable bottom `Drawer` (`position="bottom"`, `variant="default"`, `showBar`) on mobile. Reset internal form state by keying inner `*DrawerContent` components rather than syncing via `useEffect`.
 - **Layout & shortcuts:** Desktop (`lg+`) uses the persistent collapsible `AppSidebar` (`248px` / `60px`); mobile (`< lg`) shows `Header` + swipeable left `Drawer`. Global keyboard shortcuts (inactive when inputs or drawers are open): `/` focuses search, `r` syncs connected Sheet, `⌘B`/`Ctrl+B` toggles sidebar.
 - **Intentional UI removals (do not reintroduce unprompted):**
   - No standalone "Add Credit" flow — cards and their credits are added via `CardDrawer` (catalog or custom) and edited in `CreditDrawer`.

@@ -2,23 +2,12 @@ import { type FormEvent, useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-  Drawer,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerPanel,
-  DrawerPopup,
-  DrawerTitle,
-} from '@/components/ui/drawer';
 import { Frame, FramePanel } from '@/components/ui/frame';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTab } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
-import { useIsMobile } from '@/hooks/use-media-query';
-import { cn } from '@/lib/utils';
 import type {
   Card,
   Credit,
@@ -34,6 +23,15 @@ import {
   resolveAllowanceForPeriod,
   roundCents,
 } from '../lib/periods';
+import {
+  ResponsiveModal,
+  ResponsiveModalDescription,
+  ResponsiveModalFooter,
+  ResponsiveModalHeader,
+  ResponsiveModalPanel,
+  ResponsiveModalPopup,
+  ResponsiveModalTitle,
+} from './ResponsiveModal';
 
 interface CreditDrawerProps {
   open: boolean;
@@ -84,23 +82,11 @@ export function CreditDrawer({
   onDeleteLog,
   onSaveCredit,
 }: CreditDrawerProps) {
-  const isMobile = useIsMobile();
-
   return (
-    <Drawer
-      open={open && Boolean(item)}
-      onOpenChange={onOpenChange}
-      position={isMobile ? 'bottom' : 'right'}
-    >
-      <DrawerPopup
-        variant={isMobile ? 'default' : 'inset'}
-        showBar={isMobile}
-        showCloseButton={!isMobile}
-        className={cn(
-          isMobile
-            ? '[--drawer-height:min(90dvh,760px)]'
-            : 'sm:max-w-lg',
-        )}
+    <ResponsiveModal open={open && Boolean(item)} onOpenChange={onOpenChange}>
+      <ResponsiveModalPopup
+        desktopClassName="sm:max-w-lg max-h-[min(86dvh,760px)]"
+        mobileClassName="[--drawer-height:min(90dvh,760px)]"
       >
         {item && (
           <CreditDrawerContent
@@ -115,8 +101,8 @@ export function CreditDrawer({
             onSaveCredit={onSaveCredit}
           />
         )}
-      </DrawerPopup>
-    </Drawer>
+      </ResponsiveModalPopup>
+    </ResponsiveModal>
   );
 }
 
@@ -239,21 +225,21 @@ function CreditDrawerContent({
 
   return (
     <>
-      <DrawerHeader className="gap-1.5 pb-3">
+      <ResponsiveModalHeader className="gap-1.5 pb-3">
         <div className="flex items-center gap-2 pr-8">
           <span
             className="size-2.5 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/15"
             style={{ backgroundColor: item.card.accent || 'var(--muted-foreground)' }}
             aria-hidden="true"
           />
-          <DrawerTitle className="truncate text-base font-semibold tracking-[-0.015em]">
+          <ResponsiveModalTitle className="truncate text-base font-semibold tracking-[-0.015em]">
             {item.credit.name}
-          </DrawerTitle>
+          </ResponsiveModalTitle>
         </div>
-        <DrawerDescription className="text-xs">
+        <ResponsiveModalDescription className="text-xs">
           {item.card.name} · {item.period.label} ({formatShortDate(item.period.startDate)} –{' '}
           {formatShortDate(item.period.endDate)})
-        </DrawerDescription>
+        </ResponsiveModalDescription>
 
         <div className="pt-2">
           <Tabs
@@ -267,9 +253,9 @@ function CreditDrawerContent({
             </TabsList>
           </Tabs>
         </div>
-      </DrawerHeader>
+      </ResponsiveModalHeader>
 
-      <DrawerPanel className="space-y-5">
+      <ResponsiveModalPanel className="space-y-5">
         {tab === 'log' ? (
           <>
             <Frame>
@@ -657,10 +643,10 @@ function CreditDrawerContent({
             </div>
           </form>
         )}
-      </DrawerPanel>
+      </ResponsiveModalPanel>
 
       {tab === 'edit' && (
-        <DrawerFooter>
+        <ResponsiveModalFooter>
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
@@ -673,7 +659,7 @@ function CreditDrawerContent({
           >
             {saving ? 'Saving…' : 'Save Changes'}
           </Button>
-        </DrawerFooter>
+        </ResponsiveModalFooter>
       )}
     </>
   );

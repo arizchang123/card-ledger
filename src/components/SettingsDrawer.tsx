@@ -16,14 +16,6 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Drawer,
-  DrawerDescription,
-  DrawerHeader,
-  DrawerPanel,
-  DrawerPopup,
-  DrawerTitle,
-} from '@/components/ui/drawer';
 import { Frame, FramePanel } from '@/components/ui/frame';
 import { Input } from '@/components/ui/input';
 import { Kbd, KbdGroup } from '@/components/ui/kbd';
@@ -32,11 +24,18 @@ import { SegmentedControl, SegmentedControlItem } from '@/components/ui/segmente
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsList, TabsTab } from '@/components/ui/tabs';
-import { useIsMobile } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 import appsScriptSource from '../../apps-script/Code.gs?raw';
 import type { PresentationPrefs, SyncConfig, ThemeMode } from '../types';
 import { buildPairingUrl, normalizeAppsScriptUrl, pingSheet } from '../lib/api';
+import {
+  ResponsiveModal,
+  ResponsiveModalDescription,
+  ResponsiveModalHeader,
+  ResponsiveModalPanel,
+  ResponsiveModalPopup,
+  ResponsiveModalTitle,
+} from './ResponsiveModal';
 
 export type SettingsDrawerTab = 'general' | 'sync';
 
@@ -89,21 +88,11 @@ export function SettingsDrawer({
   onSyncNow,
   onResetDemo,
 }: SettingsDrawerProps) {
-  const isMobile = useIsMobile();
-
   return (
-    <Drawer
-      open={open}
-      onOpenChange={onOpenChange}
-      position={isMobile ? 'bottom' : 'right'}
-    >
-      <DrawerPopup
-        variant={isMobile ? 'default' : 'inset'}
-        showBar={isMobile}
-        showCloseButton={!isMobile}
-        className={cn(
-          isMobile ? '[--drawer-height:min(90dvh,780px)]' : 'sm:max-w-lg',
-        )}
+    <ResponsiveModal open={open} onOpenChange={onOpenChange}>
+      <ResponsiveModalPopup
+        desktopClassName="sm:max-w-[540px] h-[min(84dvh,720px)]"
+        mobileClassName="[--drawer-height:min(90dvh,780px)]"
       >
         <SettingsDrawerContent
           key={`${initialTab}:${syncConfig?.endpointUrl ?? 'demo'}:${open ? 'open' : 'closed'}`}
@@ -122,8 +111,8 @@ export function SettingsDrawer({
           onSyncNow={onSyncNow}
           onResetDemo={onResetDemo}
         />
-      </DrawerPopup>
-    </Drawer>
+      </ResponsiveModalPopup>
+    </ResponsiveModal>
   );
 }
 
@@ -248,13 +237,13 @@ function SettingsDrawerContent({
 
   return (
     <>
-      <DrawerHeader className="gap-1.5 pb-3">
-        <DrawerTitle className="pr-8 text-base font-semibold tracking-[-0.015em]">
+      <ResponsiveModalHeader className="gap-1.5 pb-3">
+        <ResponsiveModalTitle className="pr-8 text-base font-semibold tracking-[-0.015em]">
           Settings
-        </DrawerTitle>
-        <DrawerDescription className="text-xs">
+        </ResponsiveModalTitle>
+        <ResponsiveModalDescription className="text-xs">
           Preferences, date preview, and Google Sheets backend
-        </DrawerDescription>
+        </ResponsiveModalDescription>
 
         <div className="pt-2">
           <Tabs
@@ -276,9 +265,9 @@ function SettingsDrawerContent({
             </TabsList>
           </Tabs>
         </div>
-      </DrawerHeader>
+      </ResponsiveModalHeader>
 
-      <DrawerPanel className="space-y-6">
+      <ResponsiveModalPanel className="space-y-6">
         {tab === 'general' ? (
           <>
             {/* Appearance */}
@@ -710,7 +699,7 @@ function SettingsDrawerContent({
             </div>
           </>
         )}
-      </DrawerPanel>
+      </ResponsiveModalPanel>
     </>
   );
 }
