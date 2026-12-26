@@ -133,6 +133,19 @@ export function formatShortDate(iso: string): string {
   return `${MONTH_SHORT[month - 1]} ${day}`;
 }
 
+export function formatFullDate(iso: string): string {
+  const trimmed = (iso || '').trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/.exec(trimmed);
+  if (!match) return trimmed;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
+    return trimmed;
+  }
+  return `${MONTH_SHORT[month - 1]} ${day}, ${year}`;
+}
+
 /**
  * Parses a human-friendly override spec such as:
  *   "12=35"

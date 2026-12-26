@@ -45,6 +45,7 @@ import {
   computeSummary,
   evaluateCredits,
   formatCurrency,
+  formatFullDate,
   groupAndSortCredits,
   roundCents,
   todayIsoDate,
@@ -765,14 +766,6 @@ export function App() {
     });
   }, [activeCards, items, prefs.valueMode]);
 
-  const selectedCardSummary = useMemo(
-    () =>
-      selectedCard
-        ? sidebarCards.find((entry) => entry.card.card_id === selectedCard.card_id) ?? null
-        : null,
-    [selectedCard, sidebarCards],
-  );
-
   const catalogDiffs = useMemo(
     () => computePortfolioCatalogDiffs(snapshot.cards, snapshot.credits, referenceDate),
     [snapshot.cards, snapshot.credits, referenceDate],
@@ -841,10 +834,14 @@ export function App() {
                     {selectedCard.name}
                   </h1>
                   <p className="truncate text-xs text-muted-foreground tabular-nums">
-                    {selectedCard.issuer} · {formatCurrency(selectedCard.annual_fee)} AF
-                    {selectedCardSummary && selectedCardSummary.actionableCount > 0
-                      ? ` · ${formatCurrency(selectedCardSummary.remainingAmount)} left`
-                      : ''}
+                    {[
+                      (selectedCard.issuer || '').trim(),
+                      (selectedCard.open_date || '').trim()
+                        ? `Opened ${formatFullDate(selectedCard.open_date)}`
+                        : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </p>
                 </div>
               </div>

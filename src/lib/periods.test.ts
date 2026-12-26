@@ -5,6 +5,7 @@ import {
   computeCurrentPeriod,
   computeSummary,
   evaluateCredits,
+  formatFullDate,
   groupAndSortCredits,
   parsePeriodOverrides,
   resolveAllowanceForPeriod,
@@ -343,5 +344,21 @@ describe('evaluateCredits & Action Queue grouping', () => {
       capturedYtdPersonal: 0,
       totalAnnualFees: 0,
     });
+  });
+});
+
+describe('formatFullDate', () => {
+  it('formats valid ISO dates into readable Month Day, Year strings', () => {
+    expect(formatFullDate('2022-03-15')).toBe('Mar 15, 2022');
+    expect(formatFullDate('2024-02-29')).toBe('Feb 29, 2024');
+    expect(formatFullDate('2021-10-08T00:00:00Z')).toBe('Oct 8, 2021');
+  });
+
+  it('returns trimmed input unchanged for empty or invalid calendar dates', () => {
+    expect(formatFullDate('')).toBe('');
+    expect(formatFullDate('   ')).toBe('');
+    expect(formatFullDate('2023-02-29')).toBe('2023-02-29');
+    expect(formatFullDate('2022-13-01')).toBe('2022-13-01');
+    expect(formatFullDate('March 2022')).toBe('March 2022');
   });
 });
