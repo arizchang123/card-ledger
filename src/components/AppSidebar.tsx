@@ -8,7 +8,6 @@ import {
   Monitor,
   Moon,
   PanelLeftClose,
-  PanelLeftOpen,
   RefreshCw,
   Settings,
   Sun,
@@ -256,17 +255,18 @@ function SidebarInner({
             <TooltipTrigger
               render={
                 <button
+                  id="btn-sidebar-expand"
                   type="button"
-                  onClick={() => onSelectCard('all')}
-                  aria-label="Card Ledger — show all cards"
-                  className="cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={onToggleCollapsed}
+                  aria-label="Expand sidebar"
+                  className="grid size-9 cursor-pointer place-items-center rounded-xl transition-[background-color,transform] outline-none hover:bg-accent active:scale-95 focus-visible:ring-2 focus-visible:ring-ring"
                 />
               }
             >
               <BrandMark />
             </TooltipTrigger>
             <TooltipPopup side="right" sideOffset={10}>
-              Card Ledger
+              Expand sidebar (⌘B)
             </TooltipPopup>
           </Tooltip>
         ) : (
@@ -317,31 +317,6 @@ function SidebarInner({
           </Tooltip>
         ) : null}
       </div>
-
-      {/* Expand trigger when collapsed to desktop icon rail */}
-      {!isMobileDrawer && collapsed && (
-        <div className="flex justify-center px-2 pt-2.5 pb-1">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  id="btn-sidebar-expand"
-                  size="icon"
-                  variant="ghost"
-                  onClick={onToggleCollapsed}
-                  aria-label="Expand sidebar"
-                  className="size-9 text-muted-foreground hover:text-foreground"
-                />
-              }
-            >
-              <PanelLeftOpen className="size-4" />
-            </TooltipTrigger>
-            <TooltipPopup side="right" sideOffset={10}>
-              Expand sidebar (⌘B)
-            </TooltipPopup>
-          </Tooltip>
-        </div>
-      )}
 
       {/* Middle scrollable workspace navigation & portfolio card filters */}
       <ScrollArea scrollFade className="flex-1">
