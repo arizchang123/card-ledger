@@ -553,7 +553,10 @@ function classifyCredit(args: {
   return { bucket: 'upcoming', urgencyLevel: 'normal' };
 }
 
-function computeSummary(cards: Card[], items: CreditStatusItem[]): SummaryMetrics {
+export function computeSummary(cards: Card[], items: CreditStatusItem[]): SummaryMetrics {
+  const activeCards = cards.filter((c) => c.status === 'active');
+  const activeCardIds = new Set(activeCards.map((c) => c.card_id));
+
   let actionableCount = 0;
   let urgentCount = 0;
   let completedCount = 0;
@@ -568,6 +571,7 @@ function computeSummary(cards: Card[], items: CreditStatusItem[]): SummaryMetric
   let capturedYtdPersonal = 0;
 
   for (const item of items) {
+    if (!activeCardIds.has(item.card.card_id)) continue;
     if (item.bucket === 'ignored') continue;
 
     capturedPeriodFace += Math.min(item.usedAmount, item.allowance);
@@ -601,9 +605,7 @@ function computeSummary(cards: Card[], items: CreditStatusItem[]): SummaryMetric
     }
   }
 
-  const totalAnnualFees = cards
-    .filter((c) => c.status === 'active')
-    .reduce((acc, c) => acc + (Number(c.annual_fee) || 0), 0);
+  const totalAnnualFees = activeCards.reduce((acc, c) => acc + (Number(c.annual_fee) || 0), 0);
 
   return {
     actionableCount,

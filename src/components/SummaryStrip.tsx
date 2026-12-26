@@ -1,19 +1,21 @@
 import { Frame, FramePanel } from '@/components/ui/frame';
 import { Progress, ProgressIndicator, ProgressTrack } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
-import type { SummaryMetrics, ValueLens } from '../types';
+import type { Card, SummaryMetrics, ValueLens } from '../types';
 import { formatCurrency } from '../lib/periods';
 
 interface SummaryStripProps {
   summary: SummaryMetrics;
   valueMode: ValueLens;
   urgentDaysThreshold: number;
+  selectedCard?: Card | null;
 }
 
 export function SummaryStrip({
   summary,
   valueMode,
   urgentDaysThreshold,
+  selectedCard = null,
 }: SummaryStripProps) {
   const remaining = valueMode === 'personal' ? summary.remainingPersonal : summary.remainingFace;
   const urgent = valueMode === 'personal' ? summary.urgentPersonal : summary.urgentFace;
@@ -23,17 +25,21 @@ export function SummaryStrip({
     valueMode === 'personal' ? summary.capturedYtdPersonal : summary.capturedYtdFace;
 
   const totalPeriodPool = remaining + capturedPeriod;
-  const periodCapturePct =
-    totalPeriodPool > 0 ? Math.min(100, Math.round((capturedPeriod / totalPeriodPool) * 100)) : 100;
+  const hasCycleCredits = totalPeriodPool > 0;
+  const periodCapturePct = hasCycleCredits
+    ? Math.min(100, Math.round((capturedPeriod / totalPeriodPool) * 100))
+    : 0;
 
+  const hasAnnualFee = summary.totalAnnualFees > 0;
   const netVsFees = capturedYtd - summary.totalAnnualFees;
-  const feeOffsetPct =
-    summary.totalAnnualFees > 0
-      ? Math.min(100, Math.round((capturedYtd / summary.totalAnnualFees) * 100))
-      : 100;
+  const feeOffsetPct = hasAnnualFee
+    ? Math.min(100, Math.round((capturedYtd / summary.totalAnnualFees) * 100))
+    : null;
 
   return (
-    <section aria-label="Portfolio credit summary">
+    <section
+      aria-label={selectedCard ? `${selectedCard.name} credit summary` : 'Portfolio credit summary'}
+    >
       <Frame>
         <FramePanel className="overflow-hidden p-0">
           <div className="grid grid-cols-2 gap-px bg-border lg:grid-cols-4">
@@ -86,10 +92,15 @@ export function SummaryStrip({
                   Captured Cycle
                 </span>
                 <span className="font-mono text-[11px] font-medium text-muted-foreground tabular-nums">
-                  {periodCapturePct}%
+                  {hasCycleCredits ? `${periodCapturePct}%` : '—'}
                 </span>
               </div>
-              <div className="text-2xl font-semibold tracking-[-0.03em] text-success-foreground tabular-nums sm:text-[1.7rem]">
+              <div
+                className={cn(
+                  'text-2xl font-semibold tracking-[-0.03em] tabular-nums sm:text-[1.7rem]',
+                  hasCycleCredits ? 'text-success-foreground' : 'text-foreground',
+                )}
+              >
                 {formatCurrency(capturedPeriod)}
               </div>
               <Progress value={periodCapturePct} className="pt-1" aria-label="Cycle capture progress">
@@ -102,23 +113,35 @@ export function SummaryStrip({
             <div className="flex flex-col justify-between gap-1.5 bg-background px-3.5 py-3.5 sm:px-5 sm:py-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-medium tracking-[0.02em] text-muted-foreground">
-                  YTD vs. Fees
+                  {selectedCard ? 'YTD vs. Fee' : 'YTD vs. Fees'}
                 </span>
                 <span className="font-mono text-[11px] font-medium text-muted-foreground tabular-nums">
-                  {feeOffsetPct}%
+                  {feeOffsetPct !== null ? `${feeOffsetPct}%` : 'No AF'}
                 </span>
               </div>
               <div
                 className={cn(
                   'text-2xl font-semibold tracking-[-0.03em] tabular-nums sm:text-[1.7rem]',
-                  netVsFees >= 0 ? 'text-success-foreground' : 'text-foreground',
+                  hasAnnualFee
+                    ? netVsFees >= 0
+                      ? 'text-success-foreground'
+                      : 'text-foreground'
+                    : capturedYtd > 0
+                      ? 'text-success-foreground'
+                      : 'text-foreground',
                 )}
               >
                 {formatCurrency(capturedYtd)}
               </div>
               <div className="text-[11px] leading-tight text-muted-foreground tabular-nums sm:text-xs">
-                of {formatCurrency(summary.totalAnnualFees)} AF ({netVsFees >= 0 ? '+' : ''}
-                {formatCurrency(netVsFees)})
+                {hasAnnualFee ? (
+                  <>
+                    of {formatCurrency(summary.totalAnnualFees)} AF ({netVsFees >= 0 ? '+' : ''}
+                    {formatCurrency(netVsFees)})
+                  </>
+                ) : (
+                  'No annual fee'
+                )}
               </div>
             </div>
           </div>

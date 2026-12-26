@@ -3,6 +3,7 @@ import type { Card, Credit, PresentationPrefs, UsageLog } from '../types';
 import {
   computeAnnualizedValue,
   computeCurrentPeriod,
+  computeSummary,
   evaluateCredits,
   groupAndSortCredits,
   parsePeriodOverrides,
@@ -252,5 +253,98 @@ describe('evaluateCredits & Action Queue grouping', () => {
       frequency: 'all',
     });
     expect(groups.map((g) => g.id)).toEqual(['urgent', 'upcoming', 'autopilot']);
+  });
+
+  it('scopes computeSummary to the selected card even when given all evaluated items', () => {
+    const autopilotCredit: Credit = {
+      ...uberCredit,
+      credit_id: 'plat-digital',
+      name: 'Digital Entertainment',
+      amount: 20,
+      period_overrides: '',
+      tracking_mode: 'autopilot',
+      personal_value_pct: 100,
+    };
+    const noFeeCard: Card = {
+      card_id: 'chase-cfu',
+      name: 'Freedom Unlimited',
+      short_name: 'CFU',
+      issuer: 'Chase',
+      owner: 'P1',
+      status: 'active',
+      open_date: '2021-01-10',
+      annual_fee: 0,
+    };
+    const logs: UsageLog[] = [
+      {
+        log_id: 'u1',
+        credit_id: 'plat-uber',
+        used_date: '2026-12-08',
+        period_key: '2026-12',
+        amount_used: 15,
+        created_at: '2026-12-08T12:00:00Z',
+      },
+      {
+        log_id: 'u2',
+        credit_id: 'csr-travel',
+        used_date: '2026-08-14',
+        period_key: 'ANNIV-2026',
+        amount_used: 180,
+        created_at: '2026-08-14T12:00:00Z',
+      },
+    ];
+
+    const { items, summary } = evaluateCredits(
+      [platCard, csrCard, noFeeCard],
+      [uberCredit, csrTravelCredit, autopilotCredit],
+      logs,
+      '2026-12-25',
+      10,
+    );
+
+    // Full portfolio summary spans both fee-bearing cards.
+    expect(summary.totalAnnualFees).toBe(1245);
+    expect(summary.remainingFace).toBe(140);
+    expect(summary.capturedYtdFace).toBe(195);
+
+    // Amex Plat summary includes only Plat credits & $695 AF.
+    const platSummary = computeSummary([platCard], items);
+    expect(platSummary.actionableCount).toBe(1);
+    expect(platSummary.urgentCount).toBe(1);
+    expect(platSummary.autopilotCount).toBe(1);
+    expect(platSummary.remainingFace).toBe(20);
+    expect(platSummary.remainingPersonal).toBe(18);
+    expect(platSummary.urgentFace).toBe(20);
+    expect(platSummary.capturedPeriodFace).toBe(35); // $15 Uber used + $20 autopilot
+    expect(platSummary.capturedYtdFace).toBe(15);
+    expect(platSummary.totalAnnualFees).toBe(695);
+
+    // CSR summary includes only CSR credits & $550 AF.
+    const csrSummary = computeSummary([csrCard], items);
+    expect(csrSummary.actionableCount).toBe(1);
+    expect(csrSummary.urgentCount).toBe(0);
+    expect(csrSummary.autopilotCount).toBe(0);
+    expect(csrSummary.remainingFace).toBe(120);
+    expect(csrSummary.capturedPeriodFace).toBe(180);
+    expect(csrSummary.capturedYtdFace).toBe(180);
+    expect(csrSummary.totalAnnualFees).toBe(550);
+
+    // $0 AF card with no credits yields all-zero metrics.
+    const cfuSummary = computeSummary([noFeeCard], items);
+    expect(cfuSummary).toEqual({
+      actionableCount: 0,
+      urgentCount: 0,
+      completedCount: 0,
+      autopilotCount: 0,
+      remainingFace: 0,
+      remainingPersonal: 0,
+      urgentFace: 0,
+      urgentPersonal: 0,
+      capturedPeriodFace: 0,
+      capturedPeriodPersonal: 0,
+      capturedYtdFace: 0,
+      capturedYtdPersonal: 0,
+      totalAnnualFees: 0,
+    });
   });
 });

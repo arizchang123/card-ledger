@@ -42,6 +42,7 @@ import type {
 import { buildDemoSnapshot } from './data/demoData';
 import { CARD_CATALOG, computePortfolioCatalogDiffs } from './lib/catalog';
 import {
+  computeSummary,
   evaluateCredits,
   formatCurrency,
   groupAndSortCredits,
@@ -322,21 +323,49 @@ export function App() {
     [snapshot, referenceDate, prefs.urgentDaysThreshold],
   );
 
+  const activeCards = useMemo(
+    () => snapshot.cards.filter((c) => c.status === 'active'),
+    [snapshot.cards],
+  );
+
+  const selectedCard = useMemo(
+    () =>
+      filters.cardId !== 'all'
+        ? activeCards.find((c) => c.card_id === filters.cardId) ?? null
+        : null,
+    [activeCards, filters.cardId],
+  );
+
+  const effectiveFilters = useMemo<QueueFilters>(
+    () => (filters.cardId !== 'all' && !selectedCard ? { ...filters, cardId: 'all' } : filters),
+    [filters, selectedCard],
+  );
+
+  const scopedItems = useMemo(
+    () => (selectedCard ? items.filter((i) => i.card.card_id === selectedCard.card_id) : items),
+    [items, selectedCard],
+  );
+
+  const scopedSummary = useMemo(
+    () => (selectedCard ? computeSummary([selectedCard], scopedItems) : summary),
+    [selectedCard, scopedItems, summary],
+  );
+
   const visibilityCounts = useMemo(() => {
     let autopilot = 0;
     let completed = 0;
     let ignored = 0;
-    for (const i of items) {
+    for (const i of scopedItems) {
       if (i.bucket === 'autopilot') autopilot += 1;
       else if (i.bucket === 'completed') completed += 1;
       else if (i.bucket === 'ignored') ignored += 1;
     }
     return { autopilot, completed, ignored };
-  }, [items]);
+  }, [scopedItems]);
 
   const groups = useMemo(
-    () => groupAndSortCredits(items, prefs, filters),
-    [items, prefs, filters],
+    () => groupAndSortCredits(items, prefs, effectiveFilters),
+    [items, prefs, effectiveFilters],
   );
 
   const activeDrawerItem = useMemo(
@@ -659,11 +688,6 @@ export function App() {
     updatePrefs({ theme: THEME_ORDER[(idx + 1) % THEME_ORDER.length] });
   };
 
-  const activeCards = useMemo(
-    () => snapshot.cards.filter((c) => c.status === 'active'),
-    [snapshot.cards],
-  );
-
   const sidebarCards = useMemo<SidebarCardSummary[]>(() => {
     const countsByCard = new Map<
       string,
@@ -697,14 +721,6 @@ export function App() {
     });
   }, [activeCards, items, prefs.valueMode]);
 
-  const selectedCard = useMemo(
-    () =>
-      filters.cardId !== 'all'
-        ? activeCards.find((c) => c.card_id === filters.cardId) ?? null
-        : null,
-    [activeCards, filters.cardId],
-  );
-
   const selectedCardSummary = useMemo(
     () =>
       selectedCard
@@ -719,7 +735,9 @@ export function App() {
   );
 
   const hasActiveFilters =
-    Boolean(filters.search.trim()) || filters.cardId !== 'all' || filters.frequency !== 'all';
+    Boolean(effectiveFilters.search.trim()) ||
+    effectiveFilters.cardId !== 'all' ||
+    effectiveFilters.frequency !== 'all';
 
   return (
     <div className="isolate relative flex min-h-dvh bg-canvas">
@@ -926,15 +944,16 @@ export function App() {
           )}
 
           <SummaryStrip
-            summary={summary}
+            summary={scopedSummary}
             valueMode={prefs.valueMode}
             urgentDaysThreshold={prefs.urgentDaysThreshold}
+            selectedCard={selectedCard}
           />
 
           <ControlBar
             cards={snapshot.cards}
             prefs={prefs}
-            filters={filters}
+            filters={effectiveFilters}
             counts={visibilityCounts}
             searchInputRef={searchInputRef}
             onUpdatePrefs={updatePrefs}
