@@ -557,7 +557,7 @@ export function CardDrawer({
                                 </div>
                                 {matched && (
                                   <div className="wallet-card-sub">
-                                    Catalog verified {matched.last_verified}
+                                    Verified <span className="mono">{matched.last_verified}</span>
                                   </div>
                                 )}
                               </div>
@@ -643,7 +643,7 @@ export function CardDrawer({
                 </span>
               </div>
 
-              <div className="search-wrap" style={{ maxWidth: 'none' }}>
+              <div className="search-wrap catalog-search-wrap">
                 <Search size={14} className="search-icon" aria-hidden="true" />
                 <input
                   id="input-catalog-search"

@@ -1996,9 +1996,70 @@ button {
   border-top: 1px solid var(--border);
 }
 
+.catalog-search-wrap {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+
 @media (max-width: 600px) {
+  .header-inner {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .brand-group {
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .brand-mark {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+
+  .brand-title {
+    font-size: 0.94rem;
+    white-space: nowrap;
+  }
+
+  .header-actions {
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .sync-pill {
+    padding: 5px 8px;
+    gap: 5px;
+    font-size: 0.74rem;
+  }
+
+  .sync-pill-label {
+    max-width: 48px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .header-actions .btn {
+    padding: 6px 8px;
+    gap: 4px;
+  }
+
+  .header-actions .btn-icon {
+    width: 30px;
+    height: 30px;
+    padding: 5px;
+  }
+
   .header-btn-label {
     display: none;
+  }
+
+  .catalog-search-wrap {
+    flex: 0 0 auto;
   }
 
   .wallet-toolbar {
