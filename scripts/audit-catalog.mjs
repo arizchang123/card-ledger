@@ -58,6 +58,54 @@ function normalizeName(str) {
     .trim();
 }
 
+const MAX_FEED_BYTES = 5 * 1024 * 1024;
+
+function hasWhitespaceOrControl(str) {
+  for (let i = 0; i < str.length; i += 1) {
+    const code = str.charCodeAt(i);
+    if (code <= 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
+
+function stripControlChars(str) {
+  let out = '';
+  for (let i = 0; i < str.length; i += 1) {
+    const code = str.charCodeAt(i);
+    out += code < 0x20 || code === 0x7f ? ' ' : str[i];
+  }
+  return out;
+}
+
+function isValidHttpsUrl(raw) {
+  if (typeof raw !== 'string' || !raw || hasWhitespaceOrControl(raw)) {
+    return false;
+  }
+  try {
+    const parsed = new URL(raw);
+    return (
+      parsed.protocol === 'https:' &&
+      Boolean(parsed.hostname) &&
+      !parsed.username &&
+      !parsed.password
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Strips newlines, control chars, and Markdown/HTML formatting tokens from untrusted
+ * external strings before embedding them in automated GitHub Issue bodies.
+ */
+function sanitizeMarkdownText(raw, maxLen = 80) {
+  return stripControlChars(String(raw || ''))
+    .replace(/[`[\]()<>!*_#@\\|]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
 function validateCatalog(catalog, todayIso, maxAgeDays) {
   const errors = [];
   const staleCards = [];
@@ -92,8 +140,8 @@ function validateCatalog(catalog, todayIso, maxAgeDays) {
     if (typeof card.annual_fee !== 'number' || !Number.isFinite(card.annual_fee) || card.annual_fee < 0) {
       errors.push(`${cid}: invalid annual_fee (${card.annual_fee}).`);
     }
-    if (!String(card.source_url || '').startsWith('https://')) {
-      errors.push(`${cid}: source_url must start with https:// (${card.source_url}).`);
+    if (!isValidHttpsUrl(card.source_url)) {
+      errors.push(`${cid}: source_url must be a valid https:// URL (${card.source_url}).`);
     }
     if (!ISO_DATE_RE.test(String(card.last_verified || ''))) {
       errors.push(`${cid}: invalid last_verified date (${card.last_verified}).`);
@@ -239,7 +287,15 @@ async function crossCheckAnnualFees(cards) {
     if (!res.ok) {
       return { feeMismatches, feedChecked: false, feedError: `HTTP ${res.status}` };
     }
-    const externalCards = await res.json();
+    const contentLen = Number(res.headers.get('content-length') || '0');
+    if (contentLen > MAX_FEED_BYTES) {
+      return { feeMismatches, feedChecked: false, feedError: 'Feed exceeds size limit' };
+    }
+    const rawText = await res.text();
+    if (Buffer.byteLength(rawText, 'utf8') > MAX_FEED_BYTES) {
+      return { feeMismatches, feedChecked: false, feedError: 'Feed exceeds size limit' };
+    }
+    const externalCards = JSON.parse(rawText);
     if (!Array.isArray(externalCards)) {
       return { feeMismatches, feedChecked: false, feedError: 'Unexpected JSON shape' };
     }
@@ -272,7 +328,7 @@ async function crossCheckAnnualFees(cards) {
           name: card.name,
           catalogFee: card.annual_fee,
           externalFee: match.annualFee,
-          externalName: match.name,
+          externalName: sanitizeMarkdownText(match.name),
           source_url: card.source_url,
         });
       }
@@ -283,7 +339,7 @@ async function crossCheckAnnualFees(cards) {
     return {
       feeMismatches,
       feedChecked: false,
-      feedError: err instanceof Error ? err.message : String(err),
+      feedError: sanitizeMarkdownText(err instanceof Error ? err.message : String(err), 120),
     };
   } finally {
     clearTimeout(timer);
@@ -308,7 +364,7 @@ function buildMarkdownReport(summary) {
   if (summary.feeCheckRan) {
     lines.push(
       `- **External fee cross-check mismatches:** ${summary.feeMismatches.length}${
-        summary.feeFeedError ? ` (feed error: ${summary.feeFeedError})` : ''
+        summary.feeFeedError ? ` (feed error: ${sanitizeMarkdownText(summary.feeFeedError, 120)})` : ''
       }`,
     );
   }
@@ -343,8 +399,9 @@ function buildMarkdownReport(summary) {
   if (summary.feeMismatches.length > 0) {
     lines.push('## Potential Annual Fee Mismatches (Verify Against Issuer Page)');
     for (const m of summary.feeMismatches) {
+      const safeExtName = sanitizeMarkdownText(m.externalName);
       lines.push(
-        `- [ ] **${m.name}** (\`${m.catalog_id}\`): catalog \`$${m.catalogFee}\` vs external feed \`$${m.externalFee}\` (${m.externalName}) — [Official page](${m.source_url})`,
+        `- [ ] **${m.name}** (\`${m.catalog_id}\`): catalog \`$${m.catalogFee}\` vs external feed \`$${m.externalFee}\` (${safeExtName}) — [Official page](${m.source_url})`,
       );
     }
     lines.push('');
