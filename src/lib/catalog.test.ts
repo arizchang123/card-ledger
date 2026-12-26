@@ -34,8 +34,7 @@ describe('CARD_CATALOG integrity', () => {
         expect(seenTemplates.has(cr.template_id)).toBe(false);
         seenTemplates.add(cr.template_id);
         expect(cr.amount).toBeGreaterThan(0);
-        expect(cr.default_personal_value_pct).toBeGreaterThanOrEqual(0);
-        expect(cr.default_personal_value_pct).toBeLessThanOrEqual(100);
+        expect(cr.default_personal_value_pct).toBe(100);
       }
     }
   });
@@ -117,6 +116,16 @@ describe('Catalog search, matching, and ID generation', () => {
     );
     expect(built.credit_id).toBe('amex-plat-2-uber-cash-2');
     expect(built.period_overrides).toBe('12=35');
+    expect(built.personal_value_pct).toBe(100);
+
+    const optIn = buildCreditFromTemplate(
+      'amex-plat-2',
+      plat.credits.find((c) => c.template_id === 'equinox')!,
+      existingCreditIds,
+      { tracking_mode: 'track' },
+    );
+    expect(optIn.tracking_mode).toBe('track');
+    expect(optIn.personal_value_pct).toBe(100);
   });
 });
 

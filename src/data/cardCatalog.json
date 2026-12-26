@@ -24,7 +24,7 @@
           "frequency": "semiannual",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 85,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["hotel", "fhr", "thc", "lodging"],
           "notes": "$300 Jan–Jun & $300 Jul–Dec on prepaid FHR, THC, or Airbnb Luxe via Amex Travel (FHR 2-nt min starts Jan 1, 2027)."
@@ -37,7 +37,7 @@
           "frequency": "quarterly",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 85,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["resy"],
           "notes": "Up to $100/quarter ($400/yr) at US Resy restaurants. Enrollment required."
@@ -50,7 +50,7 @@
           "frequency": "quarterly",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 75,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["lululemon"],
           "notes": "Up to $75/quarter ($300/yr) at US lululemon stores (excl. outlets) or lululemon.com. Enrollment required."
@@ -64,7 +64,7 @@
           "reset_basis": "calendar",
           "period_overrides": "12=35",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 90,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["uber cash", "uber"],
           "notes": "$15 Jan–Nov, $35 in December ($200/yr total). Add card to Uber app; works on Uber Eats pickup."
@@ -77,7 +77,7 @@
           "frequency": "annual",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 90,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["airline fee", "airline incidental", "airline"],
           "notes": "Incidental fees on one selected qualifying airline; resets Jan 1."
@@ -90,7 +90,7 @@
           "frequency": "monthly",
           "reset_basis": "calendar",
           "default_tracking_mode": "autopilot",
-          "default_personal_value_pct": 90,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["digital entertainment", "streaming"],
           "notes": "Up to $25/mo ($300/yr) for Disney+, Hulu, ESPN+, NYT, WSJ, Peacock, Paramount+, YouTube Premium/TV. Enrollment required."
@@ -103,7 +103,7 @@
           "frequency": "annual",
           "reset_basis": "calendar",
           "default_tracking_mode": "autopilot",
-          "default_personal_value_pct": 70,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["clear"],
           "notes": "Up to $219/calendar year toward CLEAR Plus membership."
@@ -116,7 +116,7 @@
           "frequency": "monthly",
           "reset_basis": "calendar",
           "default_tracking_mode": "autopilot",
-          "default_personal_value_pct": 50,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["walmart"],
           "notes": "Monthly Walmart+ membership credit ($155/yr); includes Paramount+."
@@ -129,7 +129,7 @@
           "frequency": "annual",
           "reset_basis": "calendar",
           "default_tracking_mode": "autopilot",
-          "default_personal_value_pct": 65,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["uber one"],
           "notes": "Up to $120/yr toward an auto-renewing Uber One membership."
@@ -142,7 +142,7 @@
           "frequency": "annual",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 40,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["oura"],
           "notes": "Up to $200/yr on Oura Ring hardware at Ouraring.com. Enrollment required."
@@ -169,7 +169,7 @@
           "frequency": "annual",
           "reset_basis": "calendar",
           "default_tracking_mode": "ignore",
-          "default_personal_value_pct": 0,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["equinox"],
           "notes": "Equinox club or Equinox+ digital membership. Enrollment required."
@@ -206,7 +206,7 @@
           "frequency": "semiannual",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 85,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["hotel", "fhr", "thc"],
           "notes": "$300 Jan–Jun & $300 Jul–Dec on prepaid FHR or THC stays via Amex Travel."
@@ -219,7 +219,7 @@
           "frequency": "annual",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 90,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["airline"],
           "notes": "Up to $200/calendar year on incidental fees with one selected airline."
@@ -232,7 +232,7 @@
           "frequency": "quarterly",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 80,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["hilton"],
           "notes": "Up to $50/quarter ($200/yr) on direct Hilton purchases. Enrollment required."
@@ -258,7 +258,7 @@
           "frequency": "annual",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 75,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["dell"],
           "notes": "Up to $150/yr on direct US Dell purchases (+$1,000 bonus after $5,000 Dell spend). Enrollment required."
@@ -271,7 +271,7 @@
           "frequency": "quarterly",
           "reset_basis": "calendar",
           "default_tracking_mode": "ignore",
-          "default_personal_value_pct": 0,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["indeed"],
           "notes": "Up to $90/quarter ($360/yr) on Indeed hiring services. Enrollment required."
@@ -284,7 +284,7 @@
           "frequency": "annual",
           "reset_basis": "calendar",
           "default_tracking_mode": "ignore",
-          "default_personal_value_pct": 0,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["adobe"],
           "notes": "$250 statement credit after spending $600+ directly with Adobe in a calendar year. Enrollment required."
@@ -297,7 +297,7 @@
           "frequency": "annual",
           "reset_basis": "calendar",
           "default_tracking_mode": "autopilot",
-          "default_personal_value_pct": 70,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["clear"],
           "notes": "Up to $219/yr for CLEAR Plus membership."
@@ -339,7 +339,7 @@
           "frequency": "monthly",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 90,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["uber"],
           "notes": "$10/month ($120/yr). Add Gold card to Uber account."
@@ -352,7 +352,7 @@
           "frequency": "monthly",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 85,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["dining", "grubhub", "five guys"],
           "notes": "$10/mo ($120/yr) at Grubhub, Five Guys, Cheesecake Factory, Goldbelly, or Wine.com. Enrollment required."
@@ -365,7 +365,7 @@
           "frequency": "semiannual",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 90,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["resy"],
           "notes": "$50 Jan–Jun & $50 Jul–Dec at US Resy restaurants. Enrollment required."
@@ -378,7 +378,7 @@
           "frequency": "monthly",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 60,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["dunkin"],
           "notes": "$7/mo ($84/yr) at US Dunkin' locations or app reloads. Enrollment required."
@@ -406,7 +406,7 @@
           "frequency": "monthly",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 85,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["flexible", "fedex", "grubhub", "office"],
           "notes": "$20/mo ($240/yr) at FedEx, Grubhub, and US office supply stores. Enrollment required."
@@ -419,7 +419,7 @@
           "frequency": "monthly",
           "reset_basis": "calendar",
           "default_tracking_mode": "autopilot",
-          "default_personal_value_pct": 50,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["walmart"],
           "notes": "Monthly Walmart+ membership credit ($155/yr)."
@@ -447,7 +447,7 @@
           "frequency": "annual",
           "reset_basis": "calendar",
           "default_tracking_mode": "autopilot",
-          "default_personal_value_pct": 70,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["clear"],
           "notes": "Up to $219/calendar year toward CLEAR Plus membership."
@@ -475,7 +475,7 @@
           "frequency": "semiannual",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 85,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["resort", "hilton resort"],
           "notes": "$200 Jan–Jun & $200 Jul–Dec at participating Hilton Resorts."
@@ -488,7 +488,7 @@
           "frequency": "quarterly",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 95,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["flight", "airline"],
           "notes": "$50/quarter ($200/yr) on flights booked directly with airlines or via Amex Travel."
@@ -501,7 +501,7 @@
           "frequency": "annual",
           "reset_basis": "calendar",
           "default_tracking_mode": "autopilot",
-          "default_personal_value_pct": 70,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["clear"],
           "notes": "Up to $219/calendar year toward CLEAR Plus membership."
@@ -529,7 +529,7 @@
           "frequency": "quarterly",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 85,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["hilton"],
           "notes": "Up to $50/quarter ($200/yr) on direct Hilton property purchases."
@@ -599,7 +599,7 @@
           "frequency": "annual",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 85,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["delta stays", "stays"],
           "notes": "Up to $150/calendar year on prepaid hotels or vacation rentals via Delta Stays."
@@ -612,7 +612,7 @@
           "frequency": "monthly",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 85,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["resy"],
           "notes": "Up to $10/mo ($120/yr) at US Resy restaurants. Enrollment required."
@@ -625,7 +625,7 @@
           "frequency": "monthly",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 90,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["rideshare"],
           "notes": "Up to $10/mo ($120/yr) on select US rideshare purchases. Enrollment required."
@@ -667,7 +667,7 @@
           "frequency": "annual",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 85,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["delta stays", "stays"],
           "notes": "Up to $200/calendar year on prepaid hotels or vacation rentals via Delta Stays."
@@ -680,7 +680,7 @@
           "frequency": "monthly",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 85,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["resy"],
           "notes": "Up to $20/mo ($240/yr) at US Resy restaurants. Enrollment required."
@@ -693,7 +693,7 @@
           "frequency": "monthly",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 90,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["rideshare"],
           "notes": "Up to $10/mo ($120/yr) on select US rideshare purchases. Enrollment required."
@@ -735,7 +735,7 @@
           "frequency": "monthly",
           "reset_basis": "calendar",
           "default_tracking_mode": "autopilot",
-          "default_personal_value_pct": 90,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["disney"],
           "notes": "Up to $10/mo ($120/yr) on eligible Disney+, Hulu, or ESPN+ subscriptions. Enrollment required."
@@ -763,7 +763,7 @@
           "frequency": "monthly",
           "reset_basis": "calendar",
           "default_tracking_mode": "autopilot",
-          "default_personal_value_pct": 85,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["disney"],
           "notes": "Up to $7/mo ($84/yr) on eligible Disney+, Hulu, or ESPN+ subscriptions. Enrollment required."
@@ -804,7 +804,7 @@
           "frequency": "annual",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 75,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["the edit", "edit"],
           "notes": "Two $250 credits/yr ($500 total) on prepaid 2+ night stays at The Edit via Chase Travel (usable anytime in calendar year starting 2026)."
@@ -817,7 +817,7 @@
           "frequency": "semiannual",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 80,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["exclusive tables", "opentable", "dining"],
           "notes": "$150 Jan–Jun & $150 Jul–Dec ($300/yr) at Sapphire Reserve Exclusive Tables restaurants."
@@ -830,7 +830,7 @@
           "frequency": "semiannual",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 70,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["stubhub", "viagogo"],
           "notes": "$150 Jan–Jun & $150 Jul–Dec ($300/yr) on StubHub or viagogo tickets. Activation required."
@@ -843,7 +843,7 @@
           "frequency": "monthly",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 85,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["doordash restaurant", "doordash monthly"],
           "notes": "$15/mo promo on restaurant and eligible DoorDash orders (upgraded from $5 in Oct 2026). Requires activated DashPass."
@@ -856,7 +856,7 @@
           "frequency": "monthly",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 60,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["non-restaurant", "doordash grocery"],
           "notes": "Two $10/mo promos on grocery/retail orders ($20 min order). Requires activated DashPass."
@@ -869,7 +869,7 @@
           "frequency": "monthly",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 85,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["lyft"],
           "notes": "$10/mo ($120/yr) in-app Lyft credit."
@@ -882,7 +882,7 @@
           "frequency": "monthly",
           "reset_basis": "calendar",
           "default_tracking_mode": "ignore",
-          "default_personal_value_pct": 0,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["peloton"],
           "notes": "Up to $10/mo ($120/yr) toward eligible Peloton memberships."
@@ -895,7 +895,7 @@
           "frequency": "annual",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 75,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "effective_from": "2026-01-01",
           "effective_to": "2026-12-31",
@@ -939,7 +939,7 @@
           "frequency": "annual",
           "reset_basis": "anniversary",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 90,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["hotel"],
           "notes": "Up to $100/anniversary year on hotel stays booked via Chase Travel (doubled from $50 in June 2026)."
@@ -952,7 +952,7 @@
           "frequency": "monthly",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 65,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["doordash"],
           "notes": "$10/mo promo on grocery/retail DoorDash orders with activated DashPass."
@@ -1022,7 +1022,7 @@
           "frequency": "annual",
           "reset_basis": "anniversary",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 70,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["united hotels", "hotel"],
           "notes": "$50 statement credit on 1st and 2nd prepaid United Hotels stays each anniversary year ($100 total)."
@@ -1035,7 +1035,7 @@
           "frequency": "monthly",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 70,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "effective_to": "2027-12-31",
           "match_keywords": ["instacart"],
@@ -1049,7 +1049,7 @@
           "frequency": "monthly",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 90,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["rideshare"],
           "notes": "$5/mo ($60/yr) on eligible rideshare purchases. Yearly opt-in required."
@@ -1062,7 +1062,7 @@
           "frequency": "annual",
           "reset_basis": "anniversary",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 60,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["avis", "budget", "car rental"],
           "notes": "$25 United TravelBank cash on 1st and 2nd Avis/Budget rentals via cars.united.com ($50/anniv yr)."
@@ -1075,7 +1075,7 @@
           "frequency": "annual",
           "reset_basis": "anniversary",
           "default_tracking_mode": "ignore",
-          "default_personal_value_pct": 0,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["jsx"],
           "notes": "Up to $100/anniversary year on direct JSX bookings."
@@ -1117,7 +1117,7 @@
           "frequency": "annual",
           "reset_basis": "anniversary",
           "default_tracking_mode": "autopilot",
-          "default_personal_value_pct": 95,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["travelbank"],
           "notes": "$200 United TravelBank cash deposited each account anniversary (expires 12 months after issue)."
@@ -1130,7 +1130,7 @@
           "frequency": "monthly",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 70,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "effective_to": "2027-12-31",
           "match_keywords": ["instacart"],
@@ -1145,7 +1145,7 @@
           "reset_basis": "calendar",
           "period_overrides": "12=12",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 90,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["rideshare"],
           "notes": "$8 Jan–Nov, $12 in December ($100/yr). Yearly opt-in required."
@@ -1158,7 +1158,7 @@
           "frequency": "annual",
           "reset_basis": "anniversary",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 70,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["renowned", "hotel"],
           "notes": "Up to $150/anniversary year on prepaid Renowned Hotels and Resorts stays."
@@ -1171,7 +1171,7 @@
           "frequency": "annual",
           "reset_basis": "anniversary",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 60,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["avis", "budget"],
           "notes": "Up to $80/anniversary year ($40 x 2) in TravelBank cash on Avis/Budget bookings via cars.united.com."
@@ -1184,7 +1184,7 @@
           "frequency": "annual",
           "reset_basis": "anniversary",
           "default_tracking_mode": "ignore",
-          "default_personal_value_pct": 0,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["jsx"],
           "notes": "Up to $150/anniversary year on direct JSX bookings."
@@ -1226,7 +1226,7 @@
           "frequency": "semiannual",
           "reset_basis": "calendar",
           "default_tracking_mode": "autopilot",
-          "default_personal_value_pct": 90,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["travelbank", "united"],
           "notes": "$25 Jan–Jun & $25 Jul–Dec ($50/yr) after linking MileagePlus account."
@@ -1268,7 +1268,7 @@
           "frequency": "annual",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 95,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["airline", "travel"],
           "notes": "Up to $300/calendar year on qualifying airline incidentals (call or secure-message Chase to apply)."
@@ -1352,7 +1352,7 @@
           "frequency": "annual",
           "reset_basis": "anniversary",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 95,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["travel credit", "capital one travel"],
           "notes": "$300 credit applied at checkout in Capital One Travel portal each cardmember anniversary."
@@ -1421,7 +1421,7 @@
           "frequency": "annual",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 85,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["hotel"],
           "notes": "Up to $300/calendar year off a single 2+ night hotel stay booked via Citi Travel."
@@ -1434,7 +1434,7 @@
           "frequency": "annual",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 90,
+          "default_personal_value_pct": 100,
           "enrollment_required": true,
           "match_keywords": ["splurge"],
           "notes": "Up to $200/calendar year across up to 2 chosen partner brands (e.g., American Airlines, Best Buy, Live Nation). Selection required."
@@ -1447,7 +1447,7 @@
           "frequency": "semiannual",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 50,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["blacklane"],
           "notes": "$100 Jan–Jun & $100 Jul–Dec ($200/yr) on direct Blacklane rides (charges on ride date)."
@@ -1489,7 +1489,7 @@
           "frequency": "annual",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 75,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["hotel"],
           "notes": "$100 off a single hotel stay of $500+ (excl. taxes/fees) booked via Citi Travel each calendar year."
@@ -1545,7 +1545,7 @@
           "frequency": "annual",
           "reset_basis": "anniversary",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 90,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["bilt cash", "hotel"],
           "notes": "$100 annual Bilt Cash dropped at card anniversary (replaces $50x2 Bilt Travel Hotel credit under Bilt 2.0 2027 update)."
@@ -1573,7 +1573,7 @@
           "frequency": "annual",
           "reset_basis": "anniversary",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 85,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["bilt cash", "hotel"],
           "notes": "$600 annual Bilt Cash dropped at card anniversary (replaces $200 Bilt Cash + $200x2 Bilt Hotel credit under Bilt 2.0 2027 update)."
@@ -1601,7 +1601,7 @@
           "frequency": "annual",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 90,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["airline", "incidental"],
           "notes": "Up to $100/calendar year on qualifying US domestic airline incidental fees."
@@ -1643,7 +1643,7 @@
           "frequency": "annual",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 90,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["airline", "incidental"],
           "notes": "Up to $300/calendar year on qualifying airline incidental fees."
@@ -1656,7 +1656,7 @@
           "frequency": "annual",
           "reset_basis": "calendar",
           "default_tracking_mode": "track",
-          "default_personal_value_pct": 95,
+          "default_personal_value_pct": 100,
           "enrollment_required": false,
           "match_keywords": ["lifestyle"],
           "notes": "Up to $150/calendar year on video streaming, food delivery, fitness, and rideshare."
