@@ -32,6 +32,7 @@ const CARD_HEADERS = [
   'af_due_month',
   'accent',
   'notes',
+  'catalog_id',
 ];
 
 const CREDIT_HEADERS = [
@@ -98,10 +99,11 @@ function setupCardLedger() {
       'P1',
       'active',
       '2023-03-15',
-      695,
+      895,
       3,
-      '#475569',
-      'Replace with your cards',
+      '#3F4B5B',
+      'Replace or edit from the Cards drawer',
+      'amex-platinum',
     ]);
     creditsSheet.appendRow([
       'plat-uber',
@@ -292,6 +294,40 @@ function doPost(e) {
         return jsonResponse_({ ok: true, card: cardObj, serverTime: serverTime });
       }
 
+      if (action === 'upsert_card_bundle') {
+        const cardsSheet = ensureTab_(ss, TAB_CARDS, CARD_HEADERS);
+        const creditsSheet = ensureTab_(ss, TAB_CREDITS, CREDIT_HEADERS);
+        let savedCard = null;
+        if (payload.card) {
+          savedCard = normalizeCardPayload_(payload.card);
+          if (!savedCard.card_id || !savedCard.name) {
+            return jsonResponse_({ ok: false, error: 'card.card_id and card.name are required.' });
+          }
+          upsertRowById_(cardsSheet, 'card_id', savedCard);
+        }
+
+        const rawCredits = Array.isArray(payload.credits) ? payload.credits : [];
+        const savedCredits = [];
+        for (let i = 0; i < rawCredits.length; i++) {
+          const creditObj = normalizeCreditPayload_(rawCredits[i]);
+          if (!creditObj.credit_id || !creditObj.card_id || !creditObj.name) {
+            return jsonResponse_({
+              ok: false,
+              error: 'Each credit requires credit_id, card_id, and name.',
+            });
+          }
+          upsertRowById_(creditsSheet, 'credit_id', creditObj);
+          savedCredits.push(creditObj);
+        }
+
+        return jsonResponse_({
+          ok: true,
+          card: savedCard,
+          credits: savedCredits,
+          serverTime: serverTime,
+        });
+      }
+
       return jsonResponse_({ ok: false, error: 'Unknown action: ' + action });
     } finally {
       lock.releaseLock();
@@ -468,6 +504,7 @@ function readCards_(ss) {
         af_due_month: r.af_due_month ? Number(r.af_due_month) : undefined,
         accent: String(r.accent || '').trim() || undefined,
         notes: String(r.notes || '').trim() || undefined,
+        catalog_id: String(r.catalog_id || '').trim() || undefined,
       };
     });
 }
@@ -622,6 +659,7 @@ function normalizeCardPayload_(p) {
     af_due_month: p.af_due_month ? Number(p.af_due_month) : '',
     accent: String(p.accent || '').trim(),
     notes: String(p.notes || '').trim(),
+    catalog_id: String(p.catalog_id || '').trim(),
   };
 }
 

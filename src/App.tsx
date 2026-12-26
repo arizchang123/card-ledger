@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, ChevronDown, Database, RotateCcw } from 'lucide-react';
+import { AlertCircle, ChevronDown, CreditCard, Database, Pencil, Plus, RotateCcw } from 'lucide-react';
 import type {
+  Card,
   Credit,
   CreditStatusItem,
   LedgerSnapshot,
@@ -22,6 +23,8 @@ import {
   extractPairingFromHash,
   remoteDeleteUsage,
   remoteLogUsage,
+  remoteUpsertCard,
+  remoteUpsertCardBundle,
   remoteUpsertCredit,
   syncFromSheet,
 } from './lib/api';
@@ -39,6 +42,7 @@ import { SummaryStrip } from './components/SummaryStrip';
 import { ControlBar } from './components/ControlBar';
 import { CreditRow } from './components/CreditRow';
 import { CreditDrawer } from './components/CreditDrawer';
+import { CardDrawer, type CardDrawerTab } from './components/CardDrawer';
 import { SyncDrawer } from './components/SyncDrawer';
 
 interface ToastState {
@@ -87,8 +91,14 @@ export function App() {
     open: boolean;
     mode: 'detail' | 'create';
     creditId: string | null;
+    defaultCardId?: string | null;
     initialTab: 'log' | 'edit';
-  }>({ open: false, mode: 'detail', creditId: null, initialTab: 'log' });
+  }>({ open: false, mode: 'detail', creditId: null, defaultCardId: null, initialTab: 'log' });
+  const [cardDrawerState, setCardDrawerState] = useState<{
+    open: boolean;
+    initialView: CardDrawerTab;
+    editCardId: string | null;
+  }>({ open: false, initialView: 'wallet', editCardId: null });
   const [syncDrawerOpen, setSyncDrawerOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -214,6 +224,7 @@ export function App() {
 
       if (e.key === 'Escape') {
         if (drawerState.open) setDrawerState((s) => ({ ...s, open: false }));
+        if (cardDrawerState.open) setCardDrawerState((s) => ({ ...s, open: false }));
         if (syncDrawerOpen) setSyncDrawerOpen(false);
         return;
       }
@@ -230,7 +241,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [drawerState.open, syncDrawerOpen, syncConfig, isSyncing, performSync]);
+  }, [drawerState.open, cardDrawerState.open, syncDrawerOpen, syncConfig, isSyncing, performSync]);
 
   // Evaluate credits & derive summary + groups.
   const { items, summary } = useMemo(
@@ -389,6 +400,67 @@ export function App() {
     [snapshot, syncConfig, persistSnapshot, showToast],
   );
 
+  const handleSaveCard = useCallback(
+    async (card: Card, isNew: boolean) => {
+      const prevSnapshot = snapshot;
+      const nextCards = isNew
+        ? [...snapshot.cards, card]
+        : snapshot.cards.map((c) => (c.card_id === card.card_id ? card : c));
+
+      const nextSnapshot: LedgerSnapshot = {
+        ...snapshot,
+        cards: nextCards,
+        updatedAt: new Date().toISOString(),
+      };
+      persistSnapshot(nextSnapshot, Boolean(syncConfig));
+      showToast(isNew ? `Added ${card.short_name}` : `Updated ${card.short_name}`);
+
+      if (syncConfig) {
+        try {
+          await remoteUpsertCard(syncConfig, card);
+          setSyncError(null);
+        } catch (err) {
+          persistSnapshot(prevSnapshot, true);
+          const msg = err instanceof Error ? err.message : String(err);
+          setSyncError(msg);
+          showToast(`Could not update Sheet: ${msg}`);
+        }
+      }
+    },
+    [snapshot, syncConfig, persistSnapshot, showToast],
+  );
+
+  const handleAddCardWithCredits = useCallback(
+    async (card: Card, newCredits: Credit[]) => {
+      const prevSnapshot = snapshot;
+      const nextSnapshot: LedgerSnapshot = {
+        ...snapshot,
+        cards: [...snapshot.cards, card],
+        credits: [...snapshot.credits, ...newCredits],
+        updatedAt: new Date().toISOString(),
+      };
+      persistSnapshot(nextSnapshot, Boolean(syncConfig));
+      showToast(
+        newCredits.length > 0
+          ? `Added ${card.short_name} + ${newCredits.length} ${newCredits.length === 1 ? 'credit' : 'credits'}`
+          : `Added ${card.short_name}`,
+      );
+
+      if (syncConfig) {
+        try {
+          await remoteUpsertCardBundle(syncConfig, card, newCredits);
+          setSyncError(null);
+        } catch (err) {
+          persistSnapshot(prevSnapshot, true);
+          const msg = err instanceof Error ? err.message : String(err);
+          setSyncError(msg);
+          showToast(`Could not save card to Sheet: ${msg}`);
+        }
+      }
+    },
+    [snapshot, syncConfig, persistSnapshot, showToast],
+  );
+
   const handleConnectSheet = useCallback(
     async (cfg: SyncConfig) => {
       setSyncConfig(cfg);
@@ -423,6 +495,11 @@ export function App() {
     updatePrefs({ theme: THEME_ORDER[(idx + 1) % THEME_ORDER.length] });
   };
 
+  const activeCardCount = useMemo(
+    () => snapshot.cards.filter((c) => c.status === 'active').length,
+    [snapshot.cards],
+  );
+
   const hasActiveFilters =
     Boolean(filters.search.trim()) || filters.cardId !== 'all' || filters.frequency !== 'all';
 
@@ -435,13 +512,23 @@ export function App() {
         isSyncing={isSyncing}
         syncError={syncError}
         theme={prefs.theme}
+        cardCount={activeCardCount}
         onCycleTheme={cycleTheme}
         onOpenSync={() => setSyncDrawerOpen(true)}
         onSyncNow={() => {
           if (syncConfig) void performSync(syncConfig, false);
         }}
+        onOpenCards={() =>
+          setCardDrawerState({ open: true, initialView: 'wallet', editCardId: null })
+        }
         onAddCredit={() =>
-          setDrawerState({ open: true, mode: 'create', creditId: null, initialTab: 'edit' })
+          setDrawerState({
+            open: true,
+            mode: 'create',
+            creditId: null,
+            defaultCardId: filters.cardId !== 'all' ? filters.cardId : null,
+            initialTab: 'edit',
+          })
         }
       />
 
@@ -469,8 +556,8 @@ export function App() {
             <div className="inline-banner-text">
               <Database size={15} style={{ flexShrink: 0, color: 'var(--amber)' }} />
               <span>
-                <strong>Demo Portfolio</strong> — try checking off credits, switching{' '}
-                <strong>Face / My Value</strong>, or clicking <strong>Uber Cash</strong> to inspect
+                <strong>Demo Portfolio</strong> — try checking off credits, adding cards from the{' '}
+                <strong>Cards</strong> catalog, or clicking <strong>Uber Cash</strong> to inspect
                 the <span className="mono">12=35</span> December override.
               </span>
             </div>
@@ -506,22 +593,70 @@ export function App() {
         <section className="queue-sections" aria-label="Credits action queue">
           {groups.length === 0 ? (
             <div className="empty-state">
-              <h3>No credits match these filters</h3>
+              <h3>
+                {snapshot.cards.length === 0
+                  ? 'No cards added yet'
+                  : snapshot.credits.length === 0
+                    ? 'No credits tracked yet'
+                    : 'No credits match these filters'}
+              </h3>
               <p>
-                {hasActiveFilters
-                  ? 'Try clearing your search or switching card/cycle filters.'
-                  : 'Toggle Completed, Autopilot, or Ignored chips above to inspect non-actionable perks.'}
+                {snapshot.cards.length === 0
+                  ? 'Add your first card from the verified 2026 catalog to pre-fill its annual fee and perks.'
+                  : snapshot.credits.length === 0
+                    ? 'Add a card from the catalog or create a custom statement credit to start tracking.'
+                    : hasActiveFilters
+                      ? 'Try clearing your search or switching card/cycle filters.'
+                      : 'Toggle Completed, Autopilot, or Ignored chips above to inspect non-actionable perks.'}
               </p>
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => setFilters({ search: '', cardId: 'all', frequency: 'all' })}
-                >
-                  <RotateCcw size={14} />
-                  <span>Clear filters</span>
-                </button>
-              )}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => setFilters({ search: '', cardId: 'all', frequency: 'all' })}
+                  >
+                    <RotateCcw size={14} />
+                    <span>Clear filters</span>
+                  </button>
+                )}
+                {(snapshot.cards.length === 0 || snapshot.credits.length === 0) && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() =>
+                        setCardDrawerState({
+                          open: true,
+                          initialView: 'catalog',
+                          editCardId: null,
+                        })
+                      }
+                    >
+                      <CreditCard size={14} />
+                      <span>Add Card</span>
+                    </button>
+                    {activeCardCount > 0 && (
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() =>
+                          setDrawerState({
+                            open: true,
+                            mode: 'create',
+                            creditId: null,
+                            defaultCardId: null,
+                            initialTab: 'edit',
+                          })
+                        }
+                      >
+                        <Plus size={14} />
+                        <span>Add Credit</span>
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
           ) : (
             groups.map((group) => {
@@ -536,30 +671,32 @@ export function App() {
 
               return (
                 <article key={group.id} className="queue-group">
-                  <button
-                    type="button"
-                    className={`group-header ${isCollapsed ? 'collapsed' : ''}`}
-                    onClick={() => toggleGroupCollapsed(group.id)}
-                    aria-expanded={!isCollapsed}
-                  >
-                    <div className="group-header-left">
-                      <ChevronDown
-                        size={16}
-                        className={`group-chevron ${isCollapsed ? 'collapsed' : ''}`}
-                      />
-                      {group.accent && (
-                        <span
-                          className="group-swatch"
-                          style={{ background: group.accent }}
-                          aria-hidden="true"
+                  <div className={`group-header ${isCollapsed ? 'collapsed' : ''}`}>
+                    <button
+                      type="button"
+                      className="group-header-toggle"
+                      onClick={() => toggleGroupCollapsed(group.id)}
+                      aria-expanded={!isCollapsed}
+                    >
+                      <div className="group-header-left">
+                        <ChevronDown
+                          size={16}
+                          className={`group-chevron ${isCollapsed ? 'collapsed' : ''}`}
                         />
-                      )}
-                      <div className="group-title-wrap">
-                        <h2 className="group-title">{group.title}</h2>
-                        <span className="group-count">{group.items.length}</span>
-                        {group.subtitle && <span className="group-subtitle">{group.subtitle}</span>}
+                        {group.accent && (
+                          <span
+                            className="group-swatch"
+                            style={{ background: group.accent }}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <div className="group-title-wrap">
+                          <h2 className="group-title">{group.title}</h2>
+                          <span className="group-count">{group.items.length}</span>
+                          {group.subtitle && <span className="group-subtitle">{group.subtitle}</span>}
+                        </div>
                       </div>
-                    </div>
+                    </button>
 
                     <div className="group-header-right">
                       {group.cardMeta && ytdForCard !== undefined && (
@@ -573,8 +710,25 @@ export function App() {
                       {groupRemaining > 0 && (
                         <span className="group-total">{formatCurrency(groupRemaining)} left</span>
                       )}
+                      {prefs.groupBy === 'card' && group.cardMeta && (
+                        <button
+                          type="button"
+                          className="group-edit-btn"
+                          onClick={() =>
+                            setCardDrawerState({
+                              open: true,
+                              initialView: 'edit',
+                              editCardId: group.id,
+                            })
+                          }
+                          title={`Edit ${group.title}`}
+                          aria-label={`Edit ${group.title}`}
+                        >
+                          <Pencil size={13} />
+                        </button>
+                      )}
                     </div>
-                  </button>
+                  </div>
 
                   {!isCollapsed && (
                     <div className="credit-list">
@@ -591,6 +745,7 @@ export function App() {
                               open: true,
                               mode: 'detail',
                               creditId: clicked.credit.credit_id,
+                              defaultCardId: null,
                               initialTab,
                             })
                           }
@@ -607,16 +762,44 @@ export function App() {
 
       {drawerState.open && (drawerState.mode === 'create' || activeDrawerItem) && (
         <CreditDrawer
-          key={`${drawerState.mode}:${drawerState.creditId ?? 'new'}:${drawerState.initialTab}:${referenceDate}`}
+          key={`${drawerState.mode}:${drawerState.creditId ?? 'new'}:${drawerState.defaultCardId ?? ''}:${drawerState.initialTab}:${referenceDate}`}
           mode={drawerState.mode}
           item={activeDrawerItem}
           initialTab={drawerState.initialTab}
+          defaultCardId={drawerState.defaultCardId}
           cards={snapshot.cards}
           referenceDate={referenceDate}
           onClose={() => setDrawerState((s) => ({ ...s, open: false }))}
+          onOpenAddCard={() =>
+            setCardDrawerState({ open: true, initialView: 'catalog', editCardId: null })
+          }
           onLogUsage={handleLogUsage}
           onDeleteLog={handleDeleteLog}
           onSaveCredit={handleSaveCredit}
+        />
+      )}
+
+      {cardDrawerState.open && (
+        <CardDrawer
+          key={`${cardDrawerState.initialView}:${cardDrawerState.editCardId ?? 'none'}`}
+          initialView={cardDrawerState.initialView}
+          editCardId={cardDrawerState.editCardId}
+          cards={snapshot.cards}
+          credits={snapshot.credits}
+          referenceDate={referenceDate}
+          onClose={() => setCardDrawerState((s) => ({ ...s, open: false }))}
+          onSaveCard={handleSaveCard}
+          onAddCardWithCredits={handleAddCardWithCredits}
+          onAddCreditForCard={(cardId) => {
+            setCardDrawerState((s) => ({ ...s, open: false }));
+            setDrawerState({
+              open: true,
+              mode: 'create',
+              creditId: null,
+              defaultCardId: cardId,
+              initialTab: 'edit',
+            });
+          }}
         />
       )}
 

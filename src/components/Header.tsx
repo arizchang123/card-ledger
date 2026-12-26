@@ -1,4 +1,4 @@
-import { Monitor, Moon, Plus, RefreshCw, Sun } from 'lucide-react';
+import { CreditCard, Monitor, Moon, Plus, RefreshCw, Sun } from 'lucide-react';
 import type { SyncConfig, ThemeMode } from '../types';
 import { formatShortDate, parseIsoDate } from '../lib/periods';
 
@@ -9,9 +9,11 @@ interface HeaderProps {
   isSyncing: boolean;
   syncError: string | null;
   theme: ThemeMode;
+  cardCount: number;
   onCycleTheme: () => void;
   onOpenSync: () => void;
   onSyncNow: () => void;
+  onOpenCards: () => void;
   onAddCredit: () => void;
 }
 
@@ -22,9 +24,11 @@ export function Header({
   isSyncing,
   syncError,
   theme,
+  cardCount,
   onCycleTheme,
   onOpenSync,
   onSyncNow,
+  onOpenCards,
   onAddCredit,
 }: HeaderProps) {
   const { year } = parseIsoDate(referenceDate);
@@ -120,13 +124,25 @@ export function Header({
           </button>
 
           <button
+            id="btn-manage-cards"
+            type="button"
+            className="btn"
+            onClick={onOpenCards}
+            title="Add or manage credit cards"
+          >
+            <CreditCard size={15} />
+            <span className="header-btn-label">Cards</span>
+            <span className="btn-count mono">{cardCount}</span>
+          </button>
+
+          <button
             id="btn-add-credit"
             type="button"
             className="btn btn-primary"
             onClick={onAddCredit}
           >
             <Plus size={15} />
-            <span>Credit</span>
+            <span className="header-btn-label">Credit</span>
           </button>
         </div>
       </div>

@@ -703,6 +703,17 @@ button {
   background: var(--surface-hover);
 }
 
+.group-header-toggle {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  display: flex;
+  align-items: center;
+}
+
 .group-header-left {
   display: flex;
   align-items: center;
@@ -1540,6 +1551,339 @@ button {
 
   .field-grid-2 {
     grid-template-columns: 1fr;
+  }
+}
+
+/* =========================================================================
+   Cards Drawer, Catalog Picker & Perk Checklist
+   ========================================================================= */
+
+.drawer-panel-wide {
+  max-width: 540px;
+}
+
+.btn-count {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  background: var(--bg-subtle);
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+}
+
+.wallet-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.catalog-meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.issuer-pill-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.card-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.wallet-card-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.wallet-card-row:last-child {
+  border-bottom: none;
+}
+
+.wallet-card-row.is-inactive {
+  opacity: 0.68;
+}
+
+.wallet-card-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+}
+
+.wallet-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.wallet-card-name {
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+
+.wallet-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.76rem;
+  color: var(--ink-secondary);
+}
+
+.wallet-card-sub {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.wallet-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.catalog-card-item {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.catalog-card-item:last-child {
+  border-bottom: none;
+}
+
+.catalog-card-item:hover {
+  background: var(--surface-hover);
+}
+
+.catalog-select-cta {
+  font-size: 0.76rem;
+  font-weight: 650;
+  color: var(--ink-secondary);
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+
+.catalog-card-item:hover .catalog-select-cta {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.tag-owned {
+  background: var(--emerald-soft);
+  color: var(--emerald-ink);
+}
+
+.form-back-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 2px;
+}
+
+.source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--slate-blue);
+  text-decoration: none;
+}
+
+.source-link:hover {
+  text-decoration: underline;
+}
+
+.swatch-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.swatch-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 2px solid transparent;
+  padding: 0;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.swatch-btn:hover {
+  transform: scale(1.08);
+}
+
+.swatch-btn.active {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px var(--surface) inset;
+}
+
+.swatch-picker {
+  width: 28px !important;
+  height: 26px;
+  padding: 1px !important;
+  border-radius: 7px !important;
+  cursor: pointer;
+}
+
+.perk-checklist-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.perk-preset-links {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.link-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--slate-blue);
+}
+
+.link-btn:hover {
+  text-decoration: underline;
+}
+
+.perk-checklist {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.perk-check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  opacity: 0.66;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+
+.perk-check-row:last-child {
+  border-bottom: none;
+}
+
+.perk-check-row.selected {
+  opacity: 1;
+  background: var(--surface);
+}
+
+.perk-check-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.perk-check-label input[type='checkbox'] {
+  width: auto !important;
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+
+.perk-check-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.perk-check-name {
+  font-size: 0.85rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.mode-pill {
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--ink-secondary);
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 0.72rem;
+  font-weight: 650;
+  flex-shrink: 0;
+}
+
+.mode-pill.autopilot {
+  background: var(--slate-blue-soft);
+  color: var(--slate-blue);
+  border-color: color-mix(in srgb, var(--slate-blue) 30%, transparent);
+}
+
+.group-edit-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  padding: 4px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.group-edit-btn:hover {
+  background: var(--bg-subtle);
+  color: var(--ink);
+}
+
+@media (max-width: 600px) {
+  .header-btn-label {
+    display: none;
+  }
+
+  .wallet-toolbar {
+    flex-direction: column;
+    align-items: stretch;
   }
 }
 

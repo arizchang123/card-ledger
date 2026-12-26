@@ -20,9 +20,11 @@ interface CreditDrawerProps {
   mode: 'detail' | 'create';
   item: CreditStatusItem | null;
   initialTab: 'log' | 'edit';
+  defaultCardId?: string | null;
   cards: Card[];
   referenceDate: string;
   onClose: () => void;
+  onOpenAddCard?: () => void;
   onLogUsage: (args: {
     creditId: string;
     periodKey: string;
@@ -39,9 +41,11 @@ export function CreditDrawer({
   mode,
   item,
   initialTab,
+  defaultCardId,
   cards,
   referenceDate,
   onClose,
+  onOpenAddCard,
   onLogUsage,
   onDeleteLog,
   onSaveCredit,
@@ -59,7 +63,7 @@ export function CreditDrawer({
   // Edit/create credit form state
   const activeCards = cards.filter((c) => c.status === 'active');
   const [cardId, setCardId] = useState<string>(
-    item?.credit.card_id ?? activeCards[0]?.card_id ?? '',
+    item?.credit.card_id ?? defaultCardId ?? activeCards[0]?.card_id ?? '',
   );
   const [name, setName] = useState<string>(item?.credit.name ?? '');
   const [category, setCategory] = useState<string>(item?.credit.category ?? 'Travel');
@@ -359,19 +363,53 @@ export function CreditDrawer({
             <form id="credit-edit-form" className="form-section" onSubmit={handleSaveCreditSubmit}>
               <div className="field-grid-2">
                 <div className="field">
-                  <label htmlFor="edit-card">Card</label>
-                  <select
-                    id="edit-card"
-                    value={cardId}
-                    onChange={(e) => setCardId(e.target.value)}
-                    required
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 6,
+                    }}
                   >
-                    {activeCards.map((c) => (
-                      <option key={c.card_id} value={c.card_id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                    <label htmlFor="edit-card">Card</label>
+                    {onOpenAddCard && (
+                      <button
+                        type="button"
+                        className="link-btn"
+                        onClick={() => {
+                          onClose();
+                          onOpenAddCard();
+                        }}
+                      >
+                        + Add card
+                      </button>
+                    )}
+                  </div>
+                  {activeCards.length === 0 ? (
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => {
+                        onClose();
+                        onOpenAddCard?.();
+                      }}
+                    >
+                      No active cards — Add Card first
+                    </button>
+                  ) : (
+                    <select
+                      id="edit-card"
+                      value={cardId}
+                      onChange={(e) => setCardId(e.target.value)}
+                      required
+                    >
+                      {activeCards.map((c) => (
+                        <option key={c.card_id} value={c.card_id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
 
                 <div className="field">
@@ -571,7 +609,7 @@ export function CreditDrawer({
               type="submit"
               form="credit-edit-form"
               className="btn btn-primary"
-              disabled={saving || !name.trim()}
+              disabled={saving || !name.trim() || !cardId}
             >
               {saving ? 'Saving…' : mode === 'create' ? 'Add Credit' : 'Save Changes'}
             </button>

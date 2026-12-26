@@ -174,6 +174,49 @@ export async function remoteUpsertCard(
   return res.card ?? card;
 }
 
+interface UpsertCardBundleResponse extends ApiEnvelope {
+  card?: Card;
+  credits?: Credit[];
+}
+
+/**
+ * Atomically upserts a card and/or multiple credits in a single Apps Script request.
+ * Automatically falls back to sequential `upsert_card` + `upsert_credit` calls if
+ * talking to an older deployed Code.gs that does not yet implement `upsert_card_bundle`.
+ */
+export async function remoteUpsertCardBundle(
+  config: Pick<SyncConfig, 'endpointUrl' | 'secret'>,
+  card: Card | null,
+  credits: Credit[],
+): Promise<{ card: Card | null; credits: Credit[] }> {
+  try {
+    const res = await postAction<UpsertCardBundleResponse>(config, 'upsert_card_bundle', {
+      card: card ?? undefined,
+      credits,
+    });
+    return {
+      card: res.card ?? card,
+      credits: res.credits ?? credits,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!/Unknown action:\s*upsert_card_bundle/i.test(msg)) {
+      throw err;
+    }
+
+    // Backwards-compatible fallback for Sheets running v1 Code.gs.
+    let savedCard: Card | null = card;
+    if (card) {
+      savedCard = await remoteUpsertCard(config, card);
+    }
+    const savedCredits: Credit[] = [];
+    for (const cr of credits) {
+      savedCredits.push(await remoteUpsertCredit(config, cr));
+    }
+    return { card: savedCard, credits: savedCredits };
+  }
+}
+
 /**
  * Encodes pairing config into a URL hash fragment (#pair=...) so it stays purely client-side
  * and is never sent to static hosting logs when transferring setup from desktop to iOS PWA.
