@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Card, Credit } from '../types';
 import { buildDemoSnapshot } from '../data/demoData';
 import {
+  buildCatalogDiffPatch,
   buildCreditFromTemplate,
   CARD_CATALOG,
   computePortfolioCatalogDiffs,
@@ -202,5 +203,32 @@ describe('computePortfolioCatalogDiffs', () => {
     expect(platDiff.newCredits.some((c) => c.template_id === 'resy-credit')).toBe(true);
     expect(platDiff.newCredits.some((c) => c.template_id === 'lululemon-credit')).toBe(true);
     expect(platDiff.newCredits.some((c) => c.template_id === 'equinox')).toBe(false);
+
+    // Apply selected changes and verify personal_value_pct / tracking_mode remain untouched.
+    const patch = buildCatalogDiffPatch(
+      platDiff,
+      {
+        applyAnnualFee: true,
+        updatedCreditIds: new Set(['plat-digital']),
+        retiredCreditIds: new Set(['plat-saks']),
+        newTemplateIds: new Set(['resy-credit']),
+      },
+      new Set(oldCredits.map((c) => c.credit_id)),
+    );
+
+    expect(patch.cardUpdate?.annual_fee).toBe(895);
+    expect(patch.cardUpdate?.catalog_id).toBe('amex-platinum');
+
+    const patchedDigital = patch.creditUpdates.find((c) => c.credit_id === 'plat-digital')!;
+    expect(patchedDigital.amount).toBe(25);
+    expect(patchedDigital.tracking_mode).toBe('autopilot');
+    expect(patchedDigital.personal_value_pct).toBe(100);
+
+    const patchedSaks = patch.creditUpdates.find((c) => c.credit_id === 'plat-saks')!;
+    expect(patchedSaks.effective_to).toBe('2026-06-30');
+
+    const addedResy = patch.creditUpdates.find((c) => c.name === 'Resy Dining Credit')!;
+    expect(addedResy.amount).toBe(100);
+    expect(addedResy.frequency).toBe('quarterly');
   });
 });

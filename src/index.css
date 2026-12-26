@@ -1876,6 +1876,126 @@ button {
   color: var(--ink);
 }
 
+.update-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--amber);
+  flex-shrink: 0;
+}
+
+.inline-banner.updates {
+  background: var(--amber-soft);
+  border-color: color-mix(in srgb, var(--amber) 28%, transparent);
+}
+
+.tag-update-pill {
+  border: none;
+  background: var(--amber-soft);
+  color: var(--amber);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tag-update-pill:hover {
+  filter: brightness(0.95);
+}
+
+.diff-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.diff-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--border);
+}
+
+.diff-card-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.diff-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.diff-row:last-child {
+  border-bottom: none;
+}
+
+.diff-row input[type='checkbox'] {
+  width: auto !important;
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+
+.diff-row-content {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.diff-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  font-size: 0.67rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.diff-badge.fee {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.diff-badge.changed {
+  background: var(--slate-blue-soft);
+  color: var(--slate-blue);
+}
+
+.diff-badge.new {
+  background: var(--emerald-soft);
+  color: var(--emerald-ink);
+}
+
+.diff-badge.retired {
+  background: var(--crimson-soft);
+  color: var(--crimson);
+}
+
+.diff-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--surface-raised);
+  border-top: 1px solid var(--border);
+}
+
 @media (max-width: 600px) {
   .header-btn-label {
     display: none;

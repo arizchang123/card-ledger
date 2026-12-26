@@ -10,11 +10,20 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import type { Card, CardStatus, CatalogCard, Credit, TrackingMode } from '../types';
+import type {
+  Card,
+  CardCatalogDiff,
+  CardStatus,
+  CatalogCard,
+  Credit,
+  TrackingMode,
+} from '../types';
 import {
+  buildCatalogDiffPatch,
   buildCreditFromTemplate,
   CARD_CATALOG,
   CATALOG_ISSUERS,
+  type CatalogDiffSelection,
   generateUniqueCardId,
   getCatalogCardAnnualizedCredits,
   matchCardToCatalog,
@@ -22,17 +31,23 @@ import {
 } from '../lib/catalog';
 import { formatCurrency, parseIsoDate } from '../lib/periods';
 
-export type CardDrawerTab = 'wallet' | 'catalog' | 'custom' | 'edit';
+export type CardDrawerTab = 'wallet' | 'catalog' | 'custom' | 'edit' | 'updates';
 
 interface CardDrawerProps {
   initialView: CardDrawerTab;
   editCardId: string | null;
   cards: Card[];
   credits: Credit[];
+  catalogDiffs: CardCatalogDiff[];
   referenceDate: string;
   onClose: () => void;
   onSaveCard: (card: Card, isNew: boolean) => Promise<void>;
   onAddCardWithCredits: (card: Card, credits: Credit[]) => Promise<void>;
+  onApplyCatalogDiff: (
+    cardUpdate: Card | null,
+    creditUpdates: Credit[],
+    cardLabel: string,
+  ) => Promise<void>;
   onAddCreditForCard: (cardId: string) => void;
 }
 
@@ -66,10 +81,12 @@ export function CardDrawer({
   editCardId,
   cards,
   credits,
+  catalogDiffs,
   referenceDate,
   onClose,
   onSaveCard,
   onAddCardWithCredits,
+  onApplyCatalogDiff,
   onAddCreditForCard,
 }: CardDrawerProps) {
   const initialEditCard = useMemo(
@@ -78,11 +95,20 @@ export function CardDrawer({
   );
 
   const [view, setView] = useState<CardDrawerTab>(
-    initialView === 'edit' && initialEditCard ? 'edit' : initialView,
+    initialView === 'edit' && initialEditCard
+      ? 'edit'
+      : initialView === 'updates' && catalogDiffs.length === 0
+        ? 'wallet'
+        : initialView,
   );
   const [editingCard, setEditingCard] = useState<Card | null>(initialEditCard);
   const [selectedTemplate, setSelectedTemplate] = useState<CatalogCard | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const diffByCardId = useMemo(
+    () => new Map(catalogDiffs.map((d) => [d.card.card_id, d])),
+    [catalogDiffs],
+  );
 
   // Catalog browse state
   const [catalogSearch, setCatalogSearch] = useState('');
@@ -407,10 +433,50 @@ export function CardDrawer({
             >
               Custom Card
             </button>
+            {catalogDiffs.length > 0 && (
+              <button
+                id="tab-cards-updates"
+                type="button"
+                role="tab"
+                aria-selected={view === 'updates'}
+                className={`drawer-tab ${view === 'updates' ? 'active' : ''}`}
+                onClick={() => setView('updates')}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+              >
+                <span className="update-dot" aria-hidden="true" />
+                <span>Updates ({catalogDiffs.length})</span>
+              </button>
+            )}
           </div>
         )}
 
         <div className="drawer-body">
+          {view === 'updates' && (
+            <div className="form-section">
+              <span className="field-hint" style={{ lineHeight: 1.5 }}>
+                Comparing your active cards against the verified{' '}
+                <strong className="mono">{CARD_CATALOG.lastAudited}</strong> catalog. Applying
+                updates refreshes issuer fees and credit schedules while keeping your personal
+                valuations and tracking modes intact.
+              </span>
+              {catalogDiffs.length === 0 ? (
+                <div className="empty-state" style={{ padding: '24px 16px' }}>
+                  <h3>All cards are up to date</h3>
+                  <p>Your active cards match the latest verified catalog terms.</p>
+                </div>
+              ) : (
+                catalogDiffs.map((diff) => (
+                  <DiffCardPanel
+                    key={`${diff.card.card_id}:${diff.totalChanges}`}
+                    diff={diff}
+                    allCredits={credits}
+                    onApply={onApplyCatalogDiff}
+                  />
+                ))
+              )}
+            </div>
+          )}
+
           {view === 'wallet' && (
             <>
               <div className="wallet-toolbar">
@@ -451,6 +517,7 @@ export function CardDrawer({
                         {activeCards.map((card) => {
                           const count = creditCountByCard.get(card.card_id) ?? 0;
                           const matched = matchCardToCatalog(card);
+                          const cardDiff = diffByCardId.get(card.card_id);
                           return (
                             <div key={card.card_id} className="wallet-card-row">
                               <span
@@ -462,6 +529,16 @@ export function CardDrawer({
                                 <div className="wallet-card-title-row">
                                   <span className="wallet-card-name">{card.name}</span>
                                   {card.owner && <span className="tag tag-enroll">{card.owner}</span>}
+                                  {cardDiff && (
+                                    <button
+                                      type="button"
+                                      className="tag-update-pill"
+                                      onClick={() => setView('updates')}
+                                    >
+                                      {cardDiff.totalChanges}{' '}
+                                      {cardDiff.totalChanges === 1 ? 'update' : 'updates'}
+                                    </button>
+                                  )}
                                 </div>
                                 <div className="wallet-card-meta">
                                   <span>{card.issuer}</span>
@@ -1039,6 +1116,185 @@ export function CardDrawer({
             </button>
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+interface DiffCardPanelProps {
+  diff: CardCatalogDiff;
+  allCredits: Credit[];
+  onApply: (cardUpdate: Card | null, creditUpdates: Credit[], cardLabel: string) => Promise<void>;
+}
+
+function DiffCardPanel({ diff, allCredits, onApply }: DiffCardPanelProps) {
+  const [applyAnnualFee, setApplyAnnualFee] = useState(Boolean(diff.annualFeeChange));
+  const [selectedUpdated, setSelectedUpdated] = useState<Set<string>>(
+    () => new Set(diff.updatedCredits.map((u) => u.existing.credit_id)),
+  );
+  const [selectedRetired, setSelectedRetired] = useState<Set<string>>(
+    () => new Set(diff.retiredCredits.map((r) => r.existing.credit_id)),
+  );
+  const [selectedNew, setSelectedNew] = useState<Set<string>>(
+    () => new Set(diff.newCredits.map((n) => n.template_id)),
+  );
+  const [applying, setApplying] = useState(false);
+
+  const selectedCount =
+    (applyAnnualFee && diff.annualFeeChange ? 1 : 0) +
+    selectedUpdated.size +
+    selectedRetired.size +
+    selectedNew.size;
+
+  function toggleInSet(setter: React.Dispatch<React.SetStateAction<Set<string>>>, id: string) {
+    setter((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function handleApplyClick() {
+    if (selectedCount === 0) return;
+    setApplying(true);
+    try {
+      const selection: CatalogDiffSelection = {
+        applyAnnualFee,
+        updatedCreditIds: selectedUpdated,
+        retiredCreditIds: selectedRetired,
+        newTemplateIds: selectedNew,
+      };
+      const { cardUpdate, creditUpdates } = buildCatalogDiffPatch(
+        diff,
+        selection,
+        new Set(allCredits.map((c) => c.credit_id)),
+      );
+      await onApply(cardUpdate, creditUpdates, diff.card.short_name);
+    } finally {
+      setApplying(false);
+    }
+  }
+
+  return (
+    <div className="diff-card">
+      <div className="diff-card-header">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+          <span
+            className="group-swatch"
+            style={{ background: diff.card.accent || diff.catalogCard.accent }}
+            aria-hidden="true"
+          />
+          <div style={{ minWidth: 0 }}>
+            <div className="wallet-card-name">{diff.card.name}</div>
+            <div className="wallet-card-sub">
+              {diff.catalogCard.issuer} · Verified {diff.catalogCard.last_verified}
+            </div>
+          </div>
+        </div>
+        <a
+          href={diff.catalogCard.source_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="source-link"
+        >
+          <span>Terms</span>
+          <ExternalLink size={12} />
+        </a>
+      </div>
+
+      <div className="diff-card-body">
+        {diff.annualFeeChange && (
+          <label className="diff-row">
+            <input
+              type="checkbox"
+              checked={applyAnnualFee}
+              onChange={(e) => setApplyAnnualFee(e.target.checked)}
+            />
+            <div className="diff-row-content">
+              <div className="credit-title-line">
+                <span className="diff-badge fee">Annual Fee</span>
+                <strong className="mono">
+                  {formatCurrency(diff.annualFeeChange.current)} →{' '}
+                  {formatCurrency(diff.annualFeeChange.latest)}
+                </strong>
+              </div>
+              <span className="field-hint">Updates the card&apos;s annual fee in your Sheet.</span>
+            </div>
+          </label>
+        )}
+
+        {diff.updatedCredits.map((item) => (
+          <label key={item.existing.credit_id} className="diff-row">
+            <input
+              type="checkbox"
+              checked={selectedUpdated.has(item.existing.credit_id)}
+              onChange={() => toggleInSet(setSelectedUpdated, item.existing.credit_id)}
+            />
+            <div className="diff-row-content">
+              <div className="credit-title-line">
+                <span className="diff-badge changed">Changed</span>
+                <strong>{item.existing.name}</strong>
+              </div>
+              <span className="field-hint mono">{item.changedFields.join(' · ')}</span>
+            </div>
+          </label>
+        ))}
+
+        {diff.retiredCredits.map((item) => (
+          <label key={item.existing.credit_id} className="diff-row">
+            <input
+              type="checkbox"
+              checked={selectedRetired.has(item.existing.credit_id)}
+              onChange={() => toggleInSet(setSelectedRetired, item.existing.credit_id)}
+            />
+            <div className="diff-row-content">
+              <div className="credit-title-line">
+                <span className="diff-badge retired">Retired</span>
+                <strong>{item.existing.name}</strong>
+              </div>
+              <span className="field-hint">
+                Sets end date to <span className="mono">{item.retired.ended_on}</span>
+                {item.retired.note ? ` — ${item.retired.note}` : ''}
+              </span>
+            </div>
+          </label>
+        ))}
+
+        {diff.newCredits.map((tpl) => (
+          <label key={tpl.template_id} className="diff-row">
+            <input
+              type="checkbox"
+              checked={selectedNew.has(tpl.template_id)}
+              onChange={() => toggleInSet(setSelectedNew, tpl.template_id)}
+            />
+            <div className="diff-row-content">
+              <div className="credit-title-line">
+                <span className="diff-badge new">New Perk</span>
+                <strong>{tpl.name}</strong>
+                <span className="mono field-hint">
+                  {formatCurrency(tpl.amount)}
+                  {FREQ_SHORT[tpl.frequency] || ''}
+                </span>
+              </div>
+              {tpl.notes && <span className="field-hint">{tpl.notes}</span>}
+            </div>
+          </label>
+        ))}
+      </div>
+
+      <div className="diff-card-footer">
+        <span className="field-hint">
+          {selectedCount} of {diff.totalChanges} selected
+        </span>
+        <button
+          type="button"
+          className="btn btn-emerald"
+          disabled={applying || selectedCount === 0}
+          onClick={() => void handleApplyClick()}
+        >
+          {applying ? 'Applying…' : `Apply ${selectedCount} ${selectedCount === 1 ? 'Update' : 'Updates'}`}
+        </button>
       </div>
     </div>
   );

@@ -10,6 +10,7 @@ interface HeaderProps {
   syncError: string | null;
   theme: ThemeMode;
   cardCount: number;
+  catalogUpdateCount: number;
   onCycleTheme: () => void;
   onOpenSync: () => void;
   onSyncNow: () => void;
@@ -25,6 +26,7 @@ export function Header({
   syncError,
   theme,
   cardCount,
+  catalogUpdateCount,
   onCycleTheme,
   onOpenSync,
   onSyncNow,
@@ -128,11 +130,18 @@ export function Header({
             type="button"
             className="btn"
             onClick={onOpenCards}
-            title="Add or manage credit cards"
+            title={
+              catalogUpdateCount > 0
+                ? `${catalogUpdateCount} ${catalogUpdateCount === 1 ? 'card has' : 'cards have'} catalog updates available`
+                : 'Add or manage credit cards'
+            }
           >
             <CreditCard size={15} />
             <span className="header-btn-label">Cards</span>
             <span className="btn-count mono">{cardCount}</span>
+            {catalogUpdateCount > 0 && (
+              <span className="update-dot" aria-label={`${catalogUpdateCount} catalog updates`} />
+            )}
           </button>
 
           <button

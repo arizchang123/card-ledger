@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, ChevronDown, CreditCard, Database, Pencil, Plus, RotateCcw } from 'lucide-react';
+import {
+  AlertCircle,
+  ChevronDown,
+  CreditCard,
+  Database,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import type {
   Card,
   Credit,
@@ -12,6 +22,7 @@ import type {
   UsageLog,
 } from './types';
 import { buildDemoSnapshot } from './data/demoData';
+import { CARD_CATALOG, computePortfolioCatalogDiffs } from './lib/catalog';
 import {
   evaluateCredits,
   formatCurrency,
@@ -100,6 +111,7 @@ export function App() {
     editCardId: string | null;
   }>({ open: false, initialView: 'wallet', editCardId: null });
   const [syncDrawerOpen, setSyncDrawerOpen] = useState(false);
+  const [dismissedUpdatesBanner, setDismissedUpdatesBanner] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -461,6 +473,58 @@ export function App() {
     [snapshot, syncConfig, persistSnapshot, showToast],
   );
 
+  const handleApplyCatalogDiff = useCallback(
+    async (cardUpdate: Card | null, creditUpdates: Credit[], cardLabel: string) => {
+      if (!cardUpdate && creditUpdates.length === 0) return;
+
+      const prevSnapshot = snapshot;
+      const nextCards = cardUpdate
+        ? snapshot.cards.map((c) => (c.card_id === cardUpdate.card_id ? cardUpdate : c))
+        : snapshot.cards;
+
+      const updatesById = new Map(creditUpdates.map((cr) => [cr.credit_id, cr]));
+      const seenExisting = new Set<string>();
+      const nextCredits: Credit[] = snapshot.credits.map((existing) => {
+        const replacement = updatesById.get(existing.credit_id);
+        if (replacement) {
+          seenExisting.add(existing.credit_id);
+          return replacement;
+        }
+        return existing;
+      });
+      for (const cr of creditUpdates) {
+        if (!seenExisting.has(cr.credit_id)) {
+          nextCredits.push(cr);
+        }
+      }
+
+      const nextSnapshot: LedgerSnapshot = {
+        ...snapshot,
+        cards: nextCards,
+        credits: nextCredits,
+        updatedAt: new Date().toISOString(),
+      };
+      persistSnapshot(nextSnapshot, Boolean(syncConfig));
+      const changeCount = (cardUpdate ? 1 : 0) + creditUpdates.length;
+      showToast(
+        `Applied ${changeCount} catalog ${changeCount === 1 ? 'update' : 'updates'} to ${cardLabel}`,
+      );
+
+      if (syncConfig) {
+        try {
+          await remoteUpsertCardBundle(syncConfig, cardUpdate, creditUpdates);
+          setSyncError(null);
+        } catch (err) {
+          persistSnapshot(prevSnapshot, true);
+          const msg = err instanceof Error ? err.message : String(err);
+          setSyncError(msg);
+          showToast(`Could not apply updates to Sheet: ${msg}`);
+        }
+      }
+    },
+    [snapshot, syncConfig, persistSnapshot, showToast],
+  );
+
   const handleConnectSheet = useCallback(
     async (cfg: SyncConfig) => {
       setSyncConfig(cfg);
@@ -500,6 +564,11 @@ export function App() {
     [snapshot.cards],
   );
 
+  const catalogDiffs = useMemo(
+    () => computePortfolioCatalogDiffs(snapshot.cards, snapshot.credits, referenceDate),
+    [snapshot.cards, snapshot.credits, referenceDate],
+  );
+
   const hasActiveFilters =
     Boolean(filters.search.trim()) || filters.cardId !== 'all' || filters.frequency !== 'all';
 
@@ -513,13 +582,18 @@ export function App() {
         syncError={syncError}
         theme={prefs.theme}
         cardCount={activeCardCount}
+        catalogUpdateCount={catalogDiffs.length}
         onCycleTheme={cycleTheme}
         onOpenSync={() => setSyncDrawerOpen(true)}
         onSyncNow={() => {
           if (syncConfig) void performSync(syncConfig, false);
         }}
         onOpenCards={() =>
-          setCardDrawerState({ open: true, initialView: 'wallet', editCardId: null })
+          setCardDrawerState({
+            open: true,
+            initialView: catalogDiffs.length > 0 ? 'updates' : 'wallet',
+            editCardId: null,
+          })
         }
         onAddCredit={() =>
           setDrawerState({
@@ -568,6 +642,42 @@ export function App() {
             >
               Connect Sheet
             </button>
+          </div>
+        )}
+
+        {catalogDiffs.length > 0 && !dismissedUpdatesBanner && (
+          <div className="inline-banner updates" role="status">
+            <div className="inline-banner-text">
+              <Sparkles size={15} style={{ flexShrink: 0, color: 'var(--amber)' }} />
+              <span>
+                <strong>
+                  Catalog updates available for {catalogDiffs.length}{' '}
+                  {catalogDiffs.length === 1 ? 'card' : 'cards'}
+                </strong>{' '}
+                ({catalogDiffs.map((d) => d.card.short_name).join(', ')}) — verified{' '}
+                <span className="mono">{CARD_CATALOG.lastAudited}</span>.
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+              <button
+                id="btn-review-catalog-updates"
+                type="button"
+                className="btn btn-primary"
+                onClick={() =>
+                  setCardDrawerState({ open: true, initialView: 'updates', editCardId: null })
+                }
+              >
+                Review Updates
+              </button>
+              <button
+                type="button"
+                className="btn btn-icon btn-ghost"
+                onClick={() => setDismissedUpdatesBanner(true)}
+                aria-label="Dismiss catalog updates banner"
+              >
+                <X size={15} />
+              </button>
+            </div>
           </div>
         )}
 
@@ -786,10 +896,12 @@ export function App() {
           editCardId={cardDrawerState.editCardId}
           cards={snapshot.cards}
           credits={snapshot.credits}
+          catalogDiffs={catalogDiffs}
           referenceDate={referenceDate}
           onClose={() => setCardDrawerState((s) => ({ ...s, open: false }))}
           onSaveCard={handleSaveCard}
           onAddCardWithCredits={handleAddCardWithCredits}
+          onApplyCatalogDiff={handleApplyCatalogDiff}
           onAddCreditForCard={(cardId) => {
             setCardDrawerState((s) => ({ ...s, open: false }));
             setDrawerState({

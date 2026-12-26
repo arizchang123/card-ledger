@@ -377,3 +377,65 @@ export function computePortfolioCatalogDiffs(
   }
   return diffs;
 }
+
+export interface CatalogDiffSelection {
+  applyAnnualFee: boolean;
+  updatedCreditIds: Set<string>;
+  retiredCreditIds: Set<string>;
+  newTemplateIds: Set<string>;
+}
+
+/**
+ * Produces a non-destructive card + credit patch from a CardCatalogDiff.
+ * Preserves each existing credit's personal_value_pct, tracking_mode, and notes.
+ */
+export function buildCatalogDiffPatch(
+  diff: CardCatalogDiff,
+  selection: CatalogDiffSelection,
+  allExistingCreditIds: Set<string>,
+): { cardUpdate: Card | null; creditUpdates: Credit[] } {
+  let cardUpdate: Card | null = null;
+  if (selection.applyAnnualFee && diff.annualFeeChange) {
+    cardUpdate = {
+      ...diff.card,
+      annual_fee: diff.catalogCard.annual_fee,
+      catalog_id: diff.card.catalog_id || diff.catalogCard.catalog_id,
+    };
+  }
+
+  const creditUpdates: Credit[] = [];
+
+  for (const item of diff.updatedCredits) {
+    if (!selection.updatedCreditIds.has(item.existing.credit_id)) continue;
+    creditUpdates.push({
+      ...item.existing,
+      amount: item.template.amount,
+      frequency: item.template.frequency,
+      reset_basis: item.template.reset_basis,
+      interval_years: item.template.interval_years,
+      period_overrides: item.template.period_overrides,
+      effective_from: item.template.effective_from ?? item.existing.effective_from,
+      effective_to: item.template.effective_to,
+      enrollment_required:
+        item.template.enrollment_required !== undefined
+          ? item.template.enrollment_required
+          : item.existing.enrollment_required,
+    });
+  }
+
+  for (const item of diff.retiredCredits) {
+    if (!selection.retiredCreditIds.has(item.existing.credit_id)) continue;
+    creditUpdates.push({
+      ...item.existing,
+      effective_to: item.retired.ended_on,
+    });
+  }
+
+  const usedIds = new Set(Array.from(allExistingCreditIds, (id) => id.toLowerCase()));
+  for (const tpl of diff.newCredits) {
+    if (!selection.newTemplateIds.has(tpl.template_id)) continue;
+    creditUpdates.push(buildCreditFromTemplate(diff.card.card_id, tpl, usedIds));
+  }
+
+  return { cardUpdate, creditUpdates };
+}
