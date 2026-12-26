@@ -3,6 +3,8 @@ import {
   AlertCircle,
   Calendar,
   ChevronDown,
+  ChevronsDownUp,
+  ChevronsUpDown,
   CreditCard,
   Database,
   Pencil,
@@ -613,9 +615,44 @@ export function App() {
     showToast('Reset demo portfolio', { type: 'info' });
   }, [persistSnapshot, referenceDate, showToast]);
 
-  const setGroupOpen = (groupId: string, open: boolean) => {
-    setCollapsedGroups((prev) => ({ ...prev, [groupId]: !open }));
-  };
+  const visibleCreditCount = useMemo(
+    () => groups.reduce((acc, group) => acc + group.items.length, 0),
+    [groups],
+  );
+
+  const allGroupsCollapsed = useMemo(
+    () => groups.length > 0 && groups.every((group) => Boolean(collapsedGroups[group.id])),
+    [groups, collapsedGroups],
+  );
+
+  const setGroupOpen = useCallback((groupId: string, open: boolean) => {
+    setCollapsedGroups((prev) => {
+      if (open) {
+        if (!prev[groupId]) return prev;
+        const next = { ...prev };
+        delete next[groupId];
+        return next;
+      }
+      if (prev[groupId]) return prev;
+      return { ...prev, [groupId]: true };
+    });
+  }, []);
+
+  const handleToggleAllGroups = useCallback(() => {
+    if (groups.length === 0) return;
+    setCollapsedGroups((prev) => {
+      const shouldExpand = groups.every((group) => Boolean(prev[group.id]));
+      const next = { ...prev };
+      for (const group of groups) {
+        if (shouldExpand) {
+          delete next[group.id];
+        } else {
+          next[group.id] = true;
+        }
+      }
+      return next;
+    });
+  }, [groups]);
 
   const cycleTheme = () => {
     const idx = THEME_ORDER.indexOf(prefs.theme);
@@ -904,7 +941,7 @@ export function App() {
             onUpdateFilters={updateFilters}
           />
 
-        <section className="flex flex-col gap-4" aria-label="Credits action queue">
+        <section className="flex flex-col gap-3" aria-label="Credits action queue">
           {groups.length === 0 ? (
             <Frame>
               <FramePanel className="p-0">
@@ -963,120 +1000,164 @@ export function App() {
               </FramePanel>
             </Frame>
           ) : (
-            groups.map((group) => {
-              const isOpen = !collapsedGroups[group.id];
-              const groupRemaining =
-                prefs.valueMode === 'personal' ? group.remainingPersonal : group.remainingFace;
-              const ytdForCard =
-                group.cardMeta &&
-                (prefs.valueMode === 'personal'
-                  ? group.cardMeta.ytdPersonal
-                  : group.cardMeta.ytdFace);
+            <>
+              <div className="flex items-center justify-between gap-2 px-1">
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  {groups.length > 1 ? (
+                    <>
+                      {groups.length}{' '}
+                      {prefs.groupBy === 'card'
+                        ? 'cards'
+                        : prefs.groupBy === 'frequency'
+                          ? 'cycles'
+                          : 'groups'}{' '}
+                      ·{' '}
+                    </>
+                  ) : null}
+                  {visibleCreditCount} {visibleCreditCount === 1 ? 'credit' : 'credits'}
+                </p>
 
-              return (
-                <Collapsible
-                  key={group.id}
-                  open={isOpen}
-                  onOpenChange={(open) => setGroupOpen(group.id, open)}
+                <Button
+                  id="btn-toggle-all-groups"
+                  size="xs"
+                  variant="ghost"
+                  onClick={handleToggleAllGroups}
+                  className="-me-1 text-xs text-muted-foreground hover:text-foreground"
                 >
-                  <Frame>
-                    <FrameHeader className="flex-row items-center justify-between gap-2 px-3.5 py-2.5 sm:px-4">
-                      <CollapsibleTrigger className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left outline-none focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-ring">
-                        <ChevronDown
-                          className={cn(
-                            'size-4 shrink-0 text-muted-foreground transition-transform duration-200',
-                            !isOpen && '-rotate-90',
-                          )}
-                        />
-                        {group.accent && (
-                          <span
-                            className="size-2.5 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/15"
-                            style={{ backgroundColor: group.accent }}
-                            aria-hidden="true"
-                          />
-                        )}
-                        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                          <h2 className="truncate text-[13px] font-semibold tracking-[-0.01em] text-foreground">
-                            {group.title}
-                          </h2>
-                          <Badge size="sm" variant="secondary" className="font-mono tabular-nums">
-                            {group.items.length}
-                          </Badge>
-                          {group.subtitle && (
-                            <span className="hidden text-xs text-muted-foreground sm:inline">
-                              {group.subtitle}
-                            </span>
-                          )}
-                        </div>
-                      </CollapsibleTrigger>
+                  {allGroupsCollapsed ? (
+                    <ChevronsUpDown className="size-3.5" aria-hidden="true" />
+                  ) : (
+                    <ChevronsDownUp className="size-3.5" aria-hidden="true" />
+                  )}
+                  <span>
+                    {allGroupsCollapsed
+                      ? groups.length === 1
+                        ? 'Expand'
+                        : 'Expand all'
+                      : groups.length === 1
+                        ? 'Collapse'
+                        : 'Collapse all'}
+                  </span>
+                </Button>
+              </div>
 
-                      <div className="flex shrink-0 items-center gap-2">
-                        {group.cardMeta && ytdForCard !== undefined && (
-                          <Badge
-                            size="sm"
-                            variant="outline"
-                            className="hidden font-mono text-muted-foreground tabular-nums sm:inline-flex"
-                            title="Year-to-date captured credits vs annual fee"
-                          >
-                            YTD {formatCurrency(ytdForCard)} / {formatCurrency(group.cardMeta.annualFee)}{' '}
-                            AF
-                          </Badge>
-                        )}
-                        {groupRemaining > 0 && (
-                          <span className="font-mono text-xs font-medium text-muted-foreground tabular-nums">
-                            {formatCurrency(groupRemaining)} left
-                          </span>
-                        )}
-                        {prefs.groupBy === 'card' && group.cardMeta && (
-                          <Tooltip>
-                            <TooltipTrigger
-                              render={
-                                <Button
-                                  size="icon-xs"
-                                  variant="ghost"
-                                  onClick={() =>
-                                    setCardDrawerState({
-                                      open: true,
-                                      initialView: 'edit',
-                                      editCardId: group.id,
-                                    })
+              <div className="flex flex-col gap-4">
+                {groups.map((group) => {
+                  const isOpen = !collapsedGroups[group.id];
+                  const groupRemaining =
+                    prefs.valueMode === 'personal' ? group.remainingPersonal : group.remainingFace;
+                  const ytdForCard =
+                    group.cardMeta &&
+                    (prefs.valueMode === 'personal'
+                      ? group.cardMeta.ytdPersonal
+                      : group.cardMeta.ytdFace);
+
+                  return (
+                    <Collapsible
+                      key={group.id}
+                      open={isOpen}
+                      onOpenChange={(open) => setGroupOpen(group.id, open)}
+                    >
+                      <Frame>
+                        <FrameHeader className="flex-row items-center justify-between gap-2 px-3.5 py-2.5 sm:px-4">
+                          <CollapsibleTrigger className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left outline-none focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-ring">
+                            <ChevronDown
+                              className={cn(
+                                'size-4 shrink-0 text-muted-foreground transition-transform duration-200',
+                                !isOpen && '-rotate-90',
+                              )}
+                            />
+                            {group.accent && (
+                              <span
+                                className="size-2.5 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/15"
+                                style={{ backgroundColor: group.accent }}
+                                aria-hidden="true"
+                              />
+                            )}
+                            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                              <h2 className="truncate text-[13px] font-semibold tracking-[-0.01em] text-foreground">
+                                {group.title}
+                              </h2>
+                              <Badge size="sm" variant="secondary" className="font-mono tabular-nums">
+                                {group.items.length}
+                              </Badge>
+                              {group.subtitle && (
+                                <span className="hidden text-xs text-muted-foreground sm:inline">
+                                  {group.subtitle}
+                                </span>
+                              )}
+                            </div>
+                          </CollapsibleTrigger>
+
+                          <div className="flex shrink-0 items-center gap-2">
+                            {group.cardMeta && ytdForCard !== undefined && (
+                              <Badge
+                                size="sm"
+                                variant="outline"
+                                className="hidden font-mono text-muted-foreground tabular-nums sm:inline-flex"
+                                title="Year-to-date captured credits vs annual fee"
+                              >
+                                YTD {formatCurrency(ytdForCard)} / {formatCurrency(group.cardMeta.annualFee)}{' '}
+                                AF
+                              </Badge>
+                            )}
+                            {groupRemaining > 0 && (
+                              <span className="font-mono text-xs font-medium text-muted-foreground tabular-nums">
+                                {formatCurrency(groupRemaining)} left
+                              </span>
+                            )}
+                            {prefs.groupBy === 'card' && group.cardMeta && (
+                              <Tooltip>
+                                <TooltipTrigger
+                                  render={
+                                    <Button
+                                      size="icon-xs"
+                                      variant="ghost"
+                                      onClick={() =>
+                                        setCardDrawerState({
+                                          open: true,
+                                          initialView: 'edit',
+                                          editCardId: group.id,
+                                        })
+                                      }
+                                      aria-label={`Edit ${group.title}`}
+                                    />
                                   }
-                                  aria-label={`Edit ${group.title}`}
-                                />
-                              }
-                            >
-                              <Pencil className="size-3" />
-                            </TooltipTrigger>
-                            <TooltipPopup>Edit {group.title}</TooltipPopup>
-                          </Tooltip>
-                        )}
-                      </div>
-                    </FrameHeader>
+                                >
+                                  <Pencil className="size-3" />
+                                </TooltipTrigger>
+                                <TooltipPopup>Edit {group.title}</TooltipPopup>
+                              </Tooltip>
+                            )}
+                          </div>
+                        </FrameHeader>
 
-                    <CollapsiblePanel>
-                      <FramePanel className="overflow-hidden divide-y divide-border p-0">
-                        {group.items.map((item) => (
-                          <CreditRow
-                            key={item.credit.credit_id}
-                            item={item}
-                            valueMode={prefs.valueMode}
-                            hideCardName={prefs.groupBy === 'card'}
-                            onQuickUse={handleQuickUse}
-                            onOpenDetail={(clicked, initialTab = 'log') =>
-                              setDrawerState({
-                                open: true,
-                                creditId: clicked.credit.credit_id,
-                                initialTab,
-                              })
-                            }
-                          />
-                        ))}
-                      </FramePanel>
-                    </CollapsiblePanel>
-                  </Frame>
-                </Collapsible>
-              );
-            })
+                        <CollapsiblePanel>
+                          <FramePanel className="overflow-hidden divide-y divide-border p-0">
+                            {group.items.map((item) => (
+                              <CreditRow
+                                key={item.credit.credit_id}
+                                item={item}
+                                valueMode={prefs.valueMode}
+                                hideCardName={prefs.groupBy === 'card'}
+                                onQuickUse={handleQuickUse}
+                                onOpenDetail={(clicked, initialTab = 'log') =>
+                                  setDrawerState({
+                                    open: true,
+                                    creditId: clicked.credit.credit_id,
+                                    initialTab,
+                                  })
+                                }
+                              />
+                            ))}
+                          </FramePanel>
+                        </CollapsiblePanel>
+                      </Frame>
+                    </Collapsible>
+                  );
+                })}
+              </div>
+            </>
           )}
         </section>
         </main>
