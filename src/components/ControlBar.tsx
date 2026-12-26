@@ -33,7 +33,7 @@ const GROUP_OPTIONS: { value: GroupByMode; label: string }[] = [
   { value: 'urgency', label: 'Urgency' },
   { value: 'card', label: 'Card' },
   { value: 'frequency', label: 'Cycle' },
-  { value: 'flat', label: 'Flat' },
+  { value: 'flat', label: 'Ungrouped' },
 ];
 
 const SORT_ITEMS: { value: SortByMode; label: string }[] = [
