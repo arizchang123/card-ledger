@@ -11,7 +11,6 @@ export const DEFAULT_PREFS: PresentationPrefs = {
   groupBy: 'urgency',
   sortBy: 'expiry',
   valueMode: 'face',
-  density: 'comfortable',
   urgentDaysThreshold: 10,
   showAutopilot: true,
   showCompleted: true,
@@ -76,8 +75,14 @@ export function loadPrefs(): PresentationPrefs {
   const stored = safeRead<Partial<PresentationPrefs>>(KEYS.PREFS);
   if (!stored) return { ...DEFAULT_PREFS };
   return {
-    ...DEFAULT_PREFS,
-    ...stored,
+    groupBy: stored.groupBy ?? DEFAULT_PREFS.groupBy,
+    sortBy: stored.sortBy ?? DEFAULT_PREFS.sortBy,
+    valueMode: stored.valueMode ?? DEFAULT_PREFS.valueMode,
+    urgentDaysThreshold: stored.urgentDaysThreshold ?? DEFAULT_PREFS.urgentDaysThreshold,
+    showAutopilot: stored.showAutopilot ?? DEFAULT_PREFS.showAutopilot,
+    showCompleted: stored.showCompleted ?? DEFAULT_PREFS.showCompleted,
+    showIgnored: stored.showIgnored ?? DEFAULT_PREFS.showIgnored,
+    theme: stored.theme ?? DEFAULT_PREFS.theme,
   };
 }
 

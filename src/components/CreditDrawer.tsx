@@ -17,14 +17,11 @@ import {
 } from '../lib/periods';
 
 interface CreditDrawerProps {
-  mode: 'detail' | 'create';
-  item: CreditStatusItem | null;
+  item: CreditStatusItem;
   initialTab: 'log' | 'edit';
-  defaultCardId?: string | null;
   cards: Card[];
   referenceDate: string;
   onClose: () => void;
-  onOpenAddCard?: () => void;
   onLogUsage: (args: {
     creditId: string;
     periodKey: string;
@@ -34,70 +31,57 @@ interface CreditDrawerProps {
     personalValuePct: number;
   }) => Promise<void>;
   onDeleteLog: (logId: string) => Promise<void>;
-  onSaveCredit: (credit: Credit, isNew: boolean) => Promise<void>;
+  onSaveCredit: (credit: Credit) => Promise<void>;
 }
 
 export function CreditDrawer({
-  mode,
   item,
   initialTab,
-  defaultCardId,
   cards,
   referenceDate,
   onClose,
-  onOpenAddCard,
   onLogUsage,
   onDeleteLog,
   onSaveCredit,
 }: CreditDrawerProps) {
-  const [tab, setTab] = useState<'log' | 'edit'>(mode === 'create' ? 'edit' : initialTab);
+  const [tab, setTab] = useState<'log' | 'edit'>(initialTab);
   const [saving, setSaving] = useState(false);
 
   // Log usage form state
   const [logAmount, setLogAmount] = useState<string>(
-    item && item.remainingAmount > 0 ? String(item.remainingAmount) : '',
+    item.remainingAmount > 0 ? String(item.remainingAmount) : '',
   );
   const [logDate, setLogDate] = useState<string>(referenceDate);
   const [logNote, setLogNote] = useState<string>('');
 
-  // Edit/create credit form state
+  // Edit credit form state
   const activeCards = cards.filter((c) => c.status === 'active');
-  const [cardId, setCardId] = useState<string>(
-    item?.credit.card_id ?? defaultCardId ?? activeCards[0]?.card_id ?? '',
-  );
-  const [name, setName] = useState<string>(item?.credit.name ?? '');
-  const [category, setCategory] = useState<string>(item?.credit.category ?? 'Travel');
-  const [amount, setAmount] = useState<string>(item ? String(item.credit.amount) : '15');
-  const [frequency, setFrequency] = useState<CreditFrequency>(
-    item?.credit.frequency ?? 'monthly',
-  );
-  const [resetBasis, setResetBasis] = useState<ResetBasis>(
-    item?.credit.reset_basis ?? 'calendar',
-  );
+  const [cardId, setCardId] = useState<string>(item.credit.card_id);
+  const [name, setName] = useState<string>(item.credit.name);
+  const [category, setCategory] = useState<string>(item.credit.category);
+  const [amount, setAmount] = useState<string>(String(item.credit.amount));
+  const [frequency, setFrequency] = useState<CreditFrequency>(item.credit.frequency);
+  const [resetBasis, setResetBasis] = useState<ResetBasis>(item.credit.reset_basis);
   const [intervalYears, setIntervalYears] = useState<string>(
-    String(item?.credit.interval_years ?? 4),
+    String(item.credit.interval_years ?? 4),
   );
   const [periodOverrides, setPeriodOverrides] = useState<string>(
-    item?.credit.period_overrides ?? '',
+    item.credit.period_overrides ?? '',
   );
-  const [trackingMode, setTrackingMode] = useState<TrackingMode>(
-    item?.credit.tracking_mode ?? 'track',
-  );
+  const [trackingMode, setTrackingMode] = useState<TrackingMode>(item.credit.tracking_mode);
   const [personalValuePct, setPersonalValuePct] = useState<string>(
-    String(item?.credit.personal_value_pct ?? 100),
+    String(item.credit.personal_value_pct),
   );
   const [enrollmentRequired, setEnrollmentRequired] = useState<boolean>(
-    Boolean(item?.credit.enrollment_required),
+    Boolean(item.credit.enrollment_required),
   );
-  const [effectiveFrom, setEffectiveFrom] = useState<string>(
-    item?.credit.effective_from ?? '',
-  );
-  const [effectiveTo, setEffectiveTo] = useState<string>(item?.credit.effective_to ?? '');
-  const [notes, setNotes] = useState<string>(item?.credit.notes ?? '');
+  const [effectiveFrom, setEffectiveFrom] = useState<string>(item.credit.effective_from ?? '');
+  const [effectiveTo, setEffectiveTo] = useState<string>(item.credit.effective_to ?? '');
+  const [notes, setNotes] = useState<string>(item.credit.notes ?? '');
 
   // Live preview of override + annualized total while editing!
   const previewDraftCredit: Credit = {
-    credit_id: item?.credit.credit_id ?? 'draft',
+    credit_id: item.credit.credit_id,
     card_id: cardId,
     name: name || 'Credit',
     category,
@@ -115,13 +99,10 @@ export function CreditDrawer({
   };
 
   const previewAnnual = computeAnnualizedValue(previewDraftCredit);
-  const previewCurrentPeriod = item
-    ? resolveAllowanceForPeriod(previewDraftCredit, item.period)
-    : null;
+  const previewCurrentPeriod = resolveAllowanceForPeriod(previewDraftCredit, item.period);
 
   async function handleLogSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!item) return;
     const numeric = roundCents(Number(logAmount));
     if (!Number.isFinite(numeric) || numeric <= 0) return;
 
@@ -147,18 +128,7 @@ export function CreditDrawer({
     if (!name.trim() || !cardId) return;
     setSaving(true);
     try {
-      const slug = name
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '')
-        .slice(0, 24);
-      const id =
-        mode === 'create'
-          ? `${cardId}-${slug || 'credit'}-${Math.random().toString(36).slice(2, 6)}`
-          : item!.credit.credit_id;
-
-      await onSaveCredit({ ...previewDraftCredit, credit_id: id, name: name.trim() }, mode === 'create');
+      await onSaveCredit({ ...previewDraftCredit, name: name.trim() });
       onClose();
     } finally {
       setSaving(false);
@@ -170,7 +140,7 @@ export function CreditDrawer({
       className="drawer-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label={mode === 'create' ? 'Add credit' : item?.credit.name}
+      aria-label={item.credit.name}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -178,13 +148,10 @@ export function CreditDrawer({
       <div className="drawer-panel">
         <div className="drawer-header">
           <div>
-            <h2 className="drawer-title">
-              {mode === 'create' ? 'Add Credit' : item?.credit.name}
-            </h2>
+            <h2 className="drawer-title">{item.credit.name}</h2>
             <p className="drawer-subtitle">
-              {mode === 'create'
-                ? 'Saved to your Credits tab (or local demo store)'
-                : `${item?.card.name} · ${item?.period.label} (${formatShortDate(item!.period.startDate)} – ${formatShortDate(item!.period.endDate)})`}
+              {item.card.name} · {item.period.label} ({formatShortDate(item.period.startDate)} –{' '}
+              {formatShortDate(item.period.endDate)})
             </p>
           </div>
           <button
@@ -197,31 +164,29 @@ export function CreditDrawer({
           </button>
         </div>
 
-        {mode === 'detail' && (
-          <div className="drawer-tabs" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'log'}
-              className={`drawer-tab ${tab === 'log' ? 'active' : ''}`}
-              onClick={() => setTab('log')}
-            >
-              Log & History ({item?.periodLogs.length ?? 0})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'edit'}
-              className={`drawer-tab ${tab === 'edit' ? 'active' : ''}`}
-              onClick={() => setTab('edit')}
-            >
-              Customize Credit
-            </button>
-          </div>
-        )}
+        <div className="drawer-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'log'}
+            className={`drawer-tab ${tab === 'log' ? 'active' : ''}`}
+            onClick={() => setTab('log')}
+          >
+            Log & History ({item.periodLogs.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'edit'}
+            className={`drawer-tab ${tab === 'edit' ? 'active' : ''}`}
+            onClick={() => setTab('edit')}
+          >
+            Customize Credit
+          </button>
+        </div>
 
         <div className="drawer-body">
-          {mode === 'detail' && item && tab === 'log' ? (
+          {tab === 'log' ? (
             <>
               <div className="stat-grid">
                 <div className="stat-box">
@@ -363,53 +328,19 @@ export function CreditDrawer({
             <form id="credit-edit-form" className="form-section" onSubmit={handleSaveCreditSubmit}>
               <div className="field-grid-2">
                 <div className="field">
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 6,
-                    }}
+                  <label htmlFor="edit-card">Card</label>
+                  <select
+                    id="edit-card"
+                    value={cardId}
+                    onChange={(e) => setCardId(e.target.value)}
+                    required
                   >
-                    <label htmlFor="edit-card">Card</label>
-                    {onOpenAddCard && (
-                      <button
-                        type="button"
-                        className="link-btn"
-                        onClick={() => {
-                          onClose();
-                          onOpenAddCard();
-                        }}
-                      >
-                        + Add card
-                      </button>
-                    )}
-                  </div>
-                  {activeCards.length === 0 ? (
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => {
-                        onClose();
-                        onOpenAddCard?.();
-                      }}
-                    >
-                      No active cards — Add Card first
-                    </button>
-                  ) : (
-                    <select
-                      id="edit-card"
-                      value={cardId}
-                      onChange={(e) => setCardId(e.target.value)}
-                      required
-                    >
-                      {activeCards.map((c) => (
-                        <option key={c.card_id} value={c.card_id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
+                    {activeCards.map((c) => (
+                      <option key={c.card_id} value={c.card_id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className="field">
@@ -520,10 +451,9 @@ export function CreditDrawer({
                   placeholder="e.g., 12=35 or Q4=100 or 2026-12=35"
                 />
                 <span className="field-hint highlight">
-                  Annualized: {formatCurrency(previewAnnual)}/yr
-                  {previewCurrentPeriod
-                    ? ` · ${item!.period.label}: ${formatCurrency(previewCurrentPeriod.allowance)}${previewCurrentPeriod.overrideApplied ? ' (override)' : ''}`
-                    : ''}
+                  Annualized: {formatCurrency(previewAnnual)}/yr · {item.period.label}:{' '}
+                  {formatCurrency(previewCurrentPeriod.allowance)}
+                  {previewCurrentPeriod.overrideApplied ? ' (override)' : ''}
                 </span>
               </div>
 
@@ -599,7 +529,7 @@ export function CreditDrawer({
           )}
         </div>
 
-        {(mode === 'create' || tab === 'edit') && (
+        {tab === 'edit' && (
           <div className="drawer-footer">
             <button type="button" className="btn btn-ghost" onClick={onClose}>
               Cancel
@@ -611,7 +541,7 @@ export function CreditDrawer({
               className="btn btn-primary"
               disabled={saving || !name.trim() || !cardId}
             >
-              {saving ? 'Saving…' : mode === 'create' ? 'Add Credit' : 'Save Changes'}
+              {saving ? 'Saving…' : 'Save Changes'}
             </button>
           </div>
         )}

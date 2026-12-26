@@ -1,11 +1,10 @@
 import { Check, Plus, Sparkles } from 'lucide-react';
-import type { CreditStatusItem, DensityMode, ValueLens } from '../types';
+import type { CreditStatusItem, ValueLens } from '../types';
 import { formatCurrency, formatDaysLeft, formatShortDate } from '../lib/periods';
 
 interface CreditRowProps {
   item: CreditStatusItem;
   valueMode: ValueLens;
-  density: DensityMode;
   hideCardName?: boolean;
   onQuickUse: (item: CreditStatusItem) => void;
   onOpenDetail: (item: CreditStatusItem, initialTab?: 'log' | 'edit') => void;
@@ -22,7 +21,6 @@ const FREQ_LABEL: Record<string, string> = {
 export function CreditRow({
   item,
   valueMode,
-  density,
   hideCardName = false,
   onQuickUse,
   onOpenDetail,
@@ -51,7 +49,7 @@ export function CreditRow({
 
   return (
     <div
-      className={`credit-row ${density === 'compact' ? 'compact' : ''} ${isDone || isIgnored ? 'is-done' : ''}`}
+      className={`credit-row${isDone || isIgnored ? ' is-done' : ''}`}
       data-credit-id={credit.credit_id}
     >
       <div

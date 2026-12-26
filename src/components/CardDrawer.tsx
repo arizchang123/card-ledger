@@ -48,7 +48,6 @@ interface CardDrawerProps {
     creditUpdates: Credit[],
     cardLabel: string,
   ) => Promise<void>;
-  onAddCreditForCard: (cardId: string) => void;
 }
 
 const ACCENT_PRESETS = [
@@ -87,7 +86,6 @@ export function CardDrawer({
   onSaveCard,
   onAddCardWithCredits,
   onApplyCatalogDiff,
-  onAddCreditForCard,
 }: CardDrawerProps) {
   const initialEditCard = useMemo(
     () => (editCardId ? cards.find((c) => c.card_id === editCardId) ?? null : null),
@@ -564,16 +562,6 @@ export function CardDrawer({
                               <div className="wallet-card-actions">
                                 <button
                                   type="button"
-                                  className="btn btn-ghost"
-                                  style={{ padding: '5px 8px', fontSize: '0.76rem' }}
-                                  onClick={() => onAddCreditForCard(card.card_id)}
-                                  title={`Add credit for ${card.short_name}`}
-                                >
-                                  <Plus size={13} />
-                                  <span>Credit</span>
-                                </button>
-                                <button
-                                  type="button"
                                   className="btn btn-icon btn-ghost"
                                   onClick={() => loadFormForEdit(card)}
                                   title={`Edit ${card.short_name}`}
@@ -692,7 +680,7 @@ export function CardDrawer({
               {filteredCatalog.length === 0 ? (
                 <div className="empty-state" style={{ padding: '24px 16px' }}>
                   <h3>No catalog matches</h3>
-                  <p>Can&apos;t find your card? You can add any card manually with custom perks.</p>
+                  <p>Can&apos;t find your card? You can add any card manually to track it in your wallet.</p>
                   <button
                     type="button"
                     className="btn btn-primary"
@@ -1006,7 +994,7 @@ export function CardDrawer({
                   {selectedTemplate.credits.length === 0 ? (
                     <p className="field-hint" style={{ margin: 0, lineHeight: 1.5 }}>
                       No recurring statement credits on this card — it will be tracked in your
-                      wallet and annual fee total, and you can add custom perks anytime.
+                      wallet and annual fee total.
                     </p>
                   ) : (
                     <div className="perk-checklist">

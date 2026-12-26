@@ -122,14 +122,12 @@ export interface CreditStatusItem {
 export type GroupByMode = 'urgency' | 'card' | 'frequency' | 'flat';
 export type SortByMode = 'expiry' | 'remaining_desc' | 'card' | 'progress';
 export type ValueLens = 'face' | 'personal';
-export type DensityMode = 'comfortable' | 'compact';
 export type ThemeMode = 'system' | 'light' | 'dark';
 
 export interface PresentationPrefs {
   groupBy: GroupByMode;
   sortBy: SortByMode;
   valueMode: ValueLens;
-  density: DensityMode;
   urgentDaysThreshold: number;
   showAutopilot: boolean;
   showCompleted: boolean;

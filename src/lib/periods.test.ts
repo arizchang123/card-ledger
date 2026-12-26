@@ -62,7 +62,6 @@ const defaultPrefs: PresentationPrefs = {
   groupBy: 'urgency',
   sortBy: 'expiry',
   valueMode: 'face',
-  density: 'comfortable',
   urgentDaysThreshold: 10,
   showAutopilot: true,
   showCompleted: true,

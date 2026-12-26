@@ -103,25 +103,6 @@ export function ControlBar({
             <option value="progress">Sort: Lowest progress</option>
           </select>
 
-          <div className="segmented" role="group" aria-label="Row density">
-            <button
-              id="density-comfortable"
-              type="button"
-              className={prefs.density === 'comfortable' ? 'active' : ''}
-              onClick={() => onUpdatePrefs({ density: 'comfortable' })}
-            >
-              Comfort
-            </button>
-            <button
-              id="density-compact"
-              type="button"
-              className={prefs.density === 'compact' ? 'active' : ''}
-              onClick={() => onUpdatePrefs({ density: 'compact' })}
-            >
-              Compact
-            </button>
-          </div>
-
           <button
             id="btn-toggle-tuning"
             type="button"

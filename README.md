@@ -6,7 +6,7 @@ A zero-server personal credit card **Credits & Action Queue** PWA backed by your
 - **Add & manage cards in-app:** Pick from a bundled, verified 2026 US card catalog (pre-filling current annual fees and selectable statement credits in one click) or add custom cards manually, plus edit fees, open dates, and closed/downgraded status.
 - **In-app catalog update review:** Automatically compares your active cards against the latest verified catalog and flags annual fee changes, updated credit schedules, new perks, and retired benefits without ever overwriting your custom valuations or tracking modes.
 - **Total control over data & quirks:** Built-in `period_overrides` support handles irregular schedules cleanly (e.g., Amex Platinum Uber Cash `12=35` → $15 Jan–Nov, $35 Dec, $200/yr) plus `effective_from` / `effective_to` dates for issuer refreshes.
-- **Customizable presentation:** Group by **Urgency**, **Card** (with YTD vs. Annual Fee ROI), **Cycle**, or **Flat**; toggle **Face Value vs. My Value**; switch **Comfort / Compact** density; tune the urgent window; and preview any date to inspect upcoming resets.
+- **Customizable presentation:** Group by **Urgency**, **Card** (with YTD vs. Annual Fee ROI), **Cycle**, or **Flat**; toggle **Face Value vs. My Value**; tune the urgent window; and preview any date to inspect upcoming resets.
 - **Desktop + iOS Home Screen PWA:** Cache-first loads (`localStorage`), optimistic 1-tap check-offs with instant Undo, and 1-scan QR pairing from desktop to iPhone.
 
 ---

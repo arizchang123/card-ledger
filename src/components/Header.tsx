@@ -1,10 +1,7 @@
-import { CreditCard, Monitor, Moon, Plus, RefreshCw, Sun } from 'lucide-react';
+import { CreditCard, Monitor, Moon, RefreshCw, Sun } from 'lucide-react';
 import type { SyncConfig, ThemeMode } from '../types';
-import { formatShortDate, parseIsoDate } from '../lib/periods';
 
 interface HeaderProps {
-  referenceDate: string;
-  isSimulatingDate: boolean;
   syncConfig: SyncConfig | null;
   isSyncing: boolean;
   syncError: string | null;
@@ -15,12 +12,9 @@ interface HeaderProps {
   onOpenSync: () => void;
   onSyncNow: () => void;
   onOpenCards: () => void;
-  onAddCredit: () => void;
 }
 
 export function Header({
-  referenceDate,
-  isSimulatingDate,
   syncConfig,
   isSyncing,
   syncError,
@@ -31,11 +25,7 @@ export function Header({
   onOpenSync,
   onSyncNow,
   onOpenCards,
-  onAddCredit,
 }: HeaderProps) {
-  const { year } = parseIsoDate(referenceDate);
-  const dateLabel = `${formatShortDate(referenceDate)}, ${year}`;
-
   const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor;
   const themeLabel =
     theme === 'dark' ? 'Theme: Dark' : theme === 'light' ? 'Theme: Light' : 'Theme: System';
@@ -64,19 +54,7 @@ export function Header({
               />
             </svg>
           </div>
-          <div className="brand-title-wrap">
-            <h1 className="brand-title">Card Ledger</h1>
-            <span
-              className={`date-chip ${isSimulatingDate ? 'simulating' : ''}`}
-              title={
-                isSimulatingDate
-                  ? 'Previewing a simulated date (reset in Customize)'
-                  : 'Current local date'
-              }
-            >
-              {isSimulatingDate ? `Preview: ${dateLabel}` : dateLabel}
-            </span>
-          </div>
+          <h1 className="brand-title">Card Ledger</h1>
         </div>
 
         <div className="header-actions">
@@ -142,16 +120,6 @@ export function Header({
             {catalogUpdateCount > 0 && (
               <span className="update-dot" aria-label={`${catalogUpdateCount} catalog updates`} />
             )}
-          </button>
-
-          <button
-            id="btn-add-credit"
-            type="button"
-            className="btn btn-primary"
-            onClick={onAddCredit}
-          >
-            <Plus size={15} />
-            <span className="header-btn-label">Credit</span>
           </button>
         </div>
       </div>
