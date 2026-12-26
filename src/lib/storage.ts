@@ -64,6 +64,14 @@ export function saveCachedSnapshot(mode: 'live' | 'demo', snapshot: LedgerSnapsh
   safeWrite(mode === 'live' ? KEYS.SNAPSHOT_LIVE : KEYS.SNAPSHOT_DEMO, snapshot);
 }
 
+export function clearLiveSnapshot(): void {
+  try {
+    window.localStorage.removeItem(KEYS.SNAPSHOT_LIVE);
+  } catch {
+    // ignore
+  }
+}
+
 export function clearDemoSnapshot(): void {
   try {
     window.localStorage.removeItem(KEYS.SNAPSHOT_DEMO);

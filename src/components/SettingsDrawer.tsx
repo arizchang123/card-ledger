@@ -5,9 +5,12 @@ import {
   Calendar,
   Check,
   Copy,
+  Eye,
+  EyeOff,
   Link2,
   Monitor,
   Moon,
+  QrCode,
   RefreshCw,
   RotateCcw,
   Sun,
@@ -27,7 +30,7 @@ import { Tabs, TabsList, TabsTab } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import appsScriptSource from '../../apps-script/Code.gs?raw';
 import type { PresentationPrefs, SyncConfig, ThemeMode } from '../types';
-import { buildPairingUrl, normalizeAppsScriptUrl, pingSheet } from '../lib/api';
+import { buildPairingUrl, pingSheet, validateAppsScriptUrl } from '../lib/api';
 import {
   ResponsiveModal,
   ResponsiveModalDescription,
@@ -151,15 +154,28 @@ function SettingsDrawerContent({
 }: SettingsDrawerContentProps) {
   const [tab, setTab] = useState<SettingsDrawerTab>(initialTab);
   const [endpointUrl, setEndpointUrl] = useState(syncConfig?.endpointUrl ?? '');
-  const [secret, setSecret] = useState(syncConfig?.secret ?? '');
+  // Intentionally leave the secret input empty on open so the live credential is not exposed in form DOM state.
+  const [secret, setSecret] = useState('');
   const [testing, setTesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedScript, setCopiedScript] = useState(false);
   const [copiedPair, setCopiedPair] = useState(false);
-  const [qrState, setQrState] = useState<{ url: string; svg: string }>({ url: '', svg: '' });
+  const [showPairingQr, setShowPairingQr] = useState(false);
+  const [qrState, setQrState] = useState<{ url: string; dataUrl: string }>({
+    url: '',
+    dataUrl: '',
+  });
 
-  const pairingUrl = syncConfig ? buildPairingUrl(syncConfig) : '';
-  const qrSvg = pairingUrl && qrState.url === pairingUrl ? qrState.svg : '';
+  let pairingUrl = '';
+  if (syncConfig) {
+    try {
+      pairingUrl = buildPairingUrl(syncConfig);
+    } catch {
+      pairingUrl = '';
+    }
+  }
+  const qrDataUrl =
+    showPairingQr && pairingUrl && qrState.url === pairingUrl ? qrState.dataUrl : '';
 
   const statusDotClass = syncError
     ? 'bg-destructive'
@@ -168,24 +184,23 @@ function SettingsDrawerContent({
       : 'bg-warning';
 
   useEffect(() => {
-    if (!pairingUrl) return;
+    if (!showPairingQr || !pairingUrl) return;
     let active = true;
-    QRCode.toString(pairingUrl, {
-      type: 'svg',
+    QRCode.toDataURL(pairingUrl, {
       margin: 1,
       width: 170,
       color: { dark: '#191816', light: '#ffffff' },
     })
-      .then((svg) => {
-        if (active) setQrState({ url: pairingUrl, svg });
+      .then((dataUrl) => {
+        if (active) setQrState({ url: pairingUrl, dataUrl });
       })
       .catch(() => {
-        if (active) setQrState({ url: pairingUrl, svg: '' });
+        if (active) setQrState({ url: pairingUrl, dataUrl: '' });
       });
     return () => {
       active = false;
     };
-  }, [pairingUrl]);
+  }, [showPairingQr, pairingUrl]);
 
   async function handleCopyScript() {
     try {
@@ -211,18 +226,25 @@ function SettingsDrawerContent({
   async function handleConnectSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    const trimmedUrl = normalizeAppsScriptUrl(endpointUrl);
+    let validatedUrl: string;
+    try {
+      validatedUrl = validateAppsScriptUrl(endpointUrl);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      return;
+    }
+
     const trimmedSecret = secret.trim();
-    if (!trimmedUrl || !trimmedSecret) {
-      setError('Please enter both your Apps Script Web App URL and API Secret.');
+    if (!trimmedSecret) {
+      setError('Please enter your API Secret.');
       return;
     }
 
     setTesting(true);
     try {
-      const info = await pingSheet({ endpointUrl: trimmedUrl, secret: trimmedSecret });
+      const info = await pingSheet({ endpointUrl: validatedUrl, secret: trimmedSecret });
       await onConnect({
-        endpointUrl: trimmedUrl,
+        endpointUrl: validatedUrl,
         secret: trimmedSecret,
         sheetTitle: info.sheetTitle,
         lastSyncedAt: new Date().toISOString(),
@@ -248,7 +270,10 @@ function SettingsDrawerContent({
         <div className="pt-2">
           <Tabs
             value={tab}
-            onValueChange={(v) => setTab(v as SettingsDrawerTab)}
+            onValueChange={(v) => {
+              setTab(v as SettingsDrawerTab);
+              setShowPairingQr(false);
+            }}
             className="w-full"
           >
             <TabsList className="w-full" size="sm">
@@ -531,6 +556,7 @@ function SettingsDrawerContent({
                       onDisconnect();
                       setEndpointUrl('');
                       setSecret('');
+                      setShowPairingQr(false);
                     }}
                   >
                     <Unplug className="size-3.5" />
@@ -538,29 +564,86 @@ function SettingsDrawerContent({
                   </Button>
                 </div>
 
-                {qrSvg && (
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  Connection credentials and cached Sheet data stay in this browser&apos;s local
+                  storage. Click <strong className="font-medium text-foreground">Disconnect</strong>{' '}
+                  on shared devices to clear them.
+                </p>
+
+                {pairingUrl && (
                   <Frame>
                     <FramePanel className="flex flex-col items-center gap-3 p-4 text-center">
-                      <strong className="text-sm font-semibold text-foreground">
-                        Pair iPhone / Mobile PWA
-                      </strong>
-                      <div
-                        className="rounded-xl border bg-white p-2.5 shadow-xs"
-                        // Safe: generated locally by qrcode package from user's own config.
-                        dangerouslySetInnerHTML={{ __html: qrSvg }}
-                      />
-                      <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">
-                        Scan with iPhone Camera → open in Safari → Share → Add to Home Screen.
-                        Credentials stay in the URL hash fragment and are never sent to GitHub.
-                      </p>
-                      <Button size="sm" variant="outline" onClick={handleCopyPairingLink}>
-                        {copiedPair ? (
-                          <Check className="size-3.5" />
-                        ) : (
-                          <Link2 className="size-3.5" />
-                        )}
-                        <span>{copiedPair ? 'Pairing Link Copied' : 'Copy Pairing Link'}</span>
-                      </Button>
+                      <div className="flex items-center gap-1.5">
+                        <QrCode className="size-4 text-muted-foreground" aria-hidden="true" />
+                        <strong className="text-sm font-semibold text-foreground">
+                          Pair iPhone / Mobile PWA
+                        </strong>
+                      </div>
+
+                      {showPairingQr ? (
+                        <>
+                          {qrDataUrl && (
+                            <div className="rounded-xl border bg-white p-2.5 shadow-xs">
+                              <img
+                                src={qrDataUrl}
+                                width={170}
+                                height={170}
+                                alt="QR code to pair Card Ledger on mobile"
+                                className="block size-[170px]"
+                              />
+                            </div>
+                          )}
+                          <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">
+                            Scan with iPhone Camera → open in Safari → Share → Add to Home Screen.
+                            Treat this QR code and link like a password: anyone with it can read or
+                            edit your Sheet until you rotate{' '}
+                            <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px] text-foreground">
+                              API_SECRET
+                            </code>
+                            .
+                          </p>
+                          <div className="flex flex-wrap items-center justify-center gap-2">
+                            <Button size="sm" variant="outline" onClick={handleCopyPairingLink}>
+                              {copiedPair ? (
+                                <Check className="size-3.5" />
+                              ) : (
+                                <Link2 className="size-3.5" />
+                              )}
+                              <span>
+                                {copiedPair ? 'Pairing Link Copied' : 'Copy Pairing Link'}
+                              </span>
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setShowPairingQr(false)}
+                            >
+                              <EyeOff className="size-3.5" />
+                              <span>Hide QR</span>
+                            </Button>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">
+                            Generates a client-side{' '}
+                            <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px] text-foreground">
+                              #pair=
+                            </code>{' '}
+                            QR code containing your Apps Script URL and API secret (never sent to
+                            GitHub). Only reveal on a private screen.
+                          </p>
+                          <Button
+                            id="btn-reveal-pairing-qr"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setShowPairingQr(true)}
+                          >
+                            <Eye className="size-3.5" />
+                            <span>Reveal Pairing QR Code</span>
+                          </Button>
+                        </>
+                      )}
                     </FramePanel>
                   </Frame>
                 )}
@@ -598,10 +681,13 @@ function SettingsDrawerContent({
                   id="sync-secret"
                   type="password"
                   className="font-mono"
+                  autoComplete="off"
                   required
                   value={secret}
                   onChange={(e) => setSecret(e.target.value)}
-                  placeholder="Generated by setupCardLedger()"
+                  placeholder={
+                    syncConfig ? 'Paste current or rotated API secret' : 'Generated by setupCardLedger()'
+                  }
                 />
               </div>
 

@@ -31,10 +31,81 @@ interface UpsertCardResponse extends ApiEnvelope {
 
 const DEFAULT_TIMEOUT_MS = 18_000;
 
+const APPS_SCRIPT_EXEC_PATH_RE = /^\/macros\/s\/[A-Za-z0-9_-]{10,}\/exec$/;
+
 export function normalizeAppsScriptUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim();
   // Strip Google multi-login segment (/macros/u/1/s/... -> /macros/s/...) which breaks anonymous CORS.
   return trimmed.replace(/\/macros\/u\/\d+\/s\//, '/macros/s/');
+}
+
+/**
+ * Normalizes and strictly validates that a sync endpoint points to a Google Apps Script
+ * Web App `/exec` deployment over HTTPS, preventing arbitrary-host exfiltration or plaintext HTTP.
+ */
+export function validateAppsScriptUrl(rawUrl: string): string {
+  const normalized = normalizeAppsScriptUrl(rawUrl);
+  if (!normalized) {
+    throw new Error('Apps Script Web App URL is empty.');
+  }
+  if (/\/dev(\?|$)/.test(normalized)) {
+    throw new Error(
+      'You pasted a /dev test URL. Use Deploy -> New deployment -> Web app and copy the /exec URL instead.',
+    );
+  }
+  if (normalized.includes('/a/macros/')) {
+    throw new Error(
+      'This URL belongs to a Google Workspace domain (/a/macros/...), which often blocks external CORS access. Host the Sheet on a personal Gmail account instead.',
+    );
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(normalized);
+  } catch {
+    throw new Error(
+      'Invalid Apps Script Web App URL. Paste the full https://script.google.com/macros/s/.../exec URL.',
+    );
+  }
+
+  if (parsed.protocol !== 'https:') {
+    throw new Error('Apps Script Web App URL must use HTTPS.');
+  }
+  if (parsed.hostname !== 'script.google.com') {
+    throw new Error(
+      'Endpoint must be hosted on https://script.google.com/macros/s/.../exec.',
+    );
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error('Apps Script Web App URL must not include embedded credentials.');
+  }
+  if (parsed.search || parsed.hash) {
+    throw new Error(
+      'Apps Script Web App URL must not include query parameters or hash fragments.',
+    );
+  }
+  if (!APPS_SCRIPT_EXEC_PATH_RE.test(parsed.pathname)) {
+    throw new Error(
+      'Apps Script Web App URL must match https://script.google.com/macros/s/<deployment-id>/exec.',
+    );
+  }
+
+  return `${parsed.origin}${parsed.pathname}`;
+}
+
+export function formatEndpointSummary(rawUrl: string): string {
+  try {
+    const parsed = new URL(normalizeAppsScriptUrl(rawUrl));
+    const match = /^\/macros\/s\/([A-Za-z0-9_-]+)\/exec$/.exec(parsed.pathname);
+    if (match) {
+      const id = match[1];
+      const shortId = id.length > 18 ? `${id.slice(0, 8)}…${id.slice(-6)}` : id;
+      return `${parsed.hostname}/macros/s/${shortId}/exec`;
+    }
+    return `${parsed.hostname}${parsed.pathname}`;
+  } catch {
+    return rawUrl;
+  }
 }
 
 async function postAction<T extends ApiEnvelope>(
@@ -42,20 +113,7 @@ async function postAction<T extends ApiEnvelope>(
   action: string,
   payload?: Record<string, unknown>,
 ): Promise<T> {
-  const url = normalizeAppsScriptUrl(config.endpointUrl);
-  if (!url) {
-    throw new Error('Apps Script Web App URL is empty.');
-  }
-  if (/\/dev(\?|$)/.test(url)) {
-    throw new Error(
-      'You pasted a /dev test URL. Use Deploy -> New deployment -> Web app and copy the /exec URL instead.',
-    );
-  }
-  if (url.includes('/a/macros/')) {
-    throw new Error(
-      'This URL belongs to a Google Workspace domain (/a/macros/...), which often blocks external CORS access. Host the Sheet on a personal Gmail account instead.',
-    );
-  }
+  const url = validateAppsScriptUrl(config.endpointUrl);
 
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
@@ -217,37 +275,67 @@ export async function remoteUpsertCardBundle(
   }
 }
 
+function encodeBase64UrlUtf8(input: string): string {
+  const bytes = new TextEncoder().encode(input);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeBase64UrlUtf8(encoded: string): string {
+  const b64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+}
+
+export function hasPairingHash(hash: string): boolean {
+  return /(?:^|[#&])pair=/.test(hash || '');
+}
+
 /**
  * Encodes pairing config into a URL hash fragment (#pair=...) so it stays purely client-side
  * and is never sent to static hosting logs when transferring setup from desktop to iOS PWA.
  */
-export function buildPairingUrl(config: Pick<SyncConfig, 'endpointUrl' | 'secret'>): string {
+export function buildPairingUrl(
+  config: Pick<SyncConfig, 'endpointUrl' | 'secret'>,
+  baseUrl?: string,
+): string {
+  const validatedUrl = validateAppsScriptUrl(config.endpointUrl);
+  const trimmedSecret = config.secret.trim();
+  if (!trimmedSecret) {
+    throw new Error('API secret is empty.');
+  }
   const payload = JSON.stringify({
-    e: config.endpointUrl.trim(),
-    s: config.secret.trim(),
+    e: validatedUrl,
+    s: trimmedSecret,
   });
-  const encoded = btoa(unescape(encodeURIComponent(payload)))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-  const base = `${window.location.origin}${window.location.pathname}`;
+  const encoded = encodeBase64UrlUtf8(payload);
+  const base = baseUrl ?? `${window.location.origin}${window.location.pathname}`;
   return `${base}#pair=${encoded}`;
 }
 
 export function extractPairingFromHash(
   hash: string,
 ): { endpointUrl: string; secret: string } | null {
-  const match = /pair=([A-Za-z0-9\-_]+)/.exec(hash || '');
+  const match = /(?:^|[#&])pair=([A-Za-z0-9\-_]+)/.exec(hash || '');
   if (!match) return null;
   try {
-    const b64 = match[1].replace(/-/g, '+').replace(/_/g, '/');
-    const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
-    const json = decodeURIComponent(escape(atob(padded)));
-    const parsed = JSON.parse(json) as { e?: string; s?: string };
-    if (parsed.e && parsed.s) {
-      return { endpointUrl: parsed.e, secret: parsed.s };
+    const json = decodeBase64UrlUtf8(match[1]);
+    const parsed = JSON.parse(json) as { e?: unknown; s?: unknown };
+    if (typeof parsed.e !== 'string' || typeof parsed.s !== 'string') {
+      return null;
     }
-    return null;
+    const secret = parsed.s.trim();
+    if (!secret) return null;
+    const endpointUrl = validateAppsScriptUrl(parsed.e);
+    return { endpointUrl, secret };
   } catch {
     return null;
   }

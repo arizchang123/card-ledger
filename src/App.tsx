@@ -51,6 +51,7 @@ import {
 } from './lib/periods';
 import {
   extractPairingFromHash,
+  hasPairingHash,
   remoteDeleteUsage,
   remoteLogUsage,
   remoteUpsertCard,
@@ -60,6 +61,7 @@ import {
 } from './lib/api';
 import {
   clearDemoSnapshot,
+  clearLiveSnapshot,
   loadCachedSnapshot,
   loadPrefs,
   loadSyncConfig,
@@ -75,8 +77,16 @@ import { CreditRow } from './components/CreditRow';
 import { CreditDrawer } from './components/CreditDrawer';
 import { CardDrawer, type CardDrawerTab } from './components/CardDrawer';
 import { SettingsDrawer, type SettingsDrawerTab } from './components/SettingsDrawer';
+import { PairingConfirmModal } from './components/PairingConfirmModal';
 
 const THEME_ORDER: ThemeMode[] = ['system', 'light', 'dark'];
+
+function generateLogId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `log_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+  }
+  return `log_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
 
 export function App() {
   const [prefs, setPrefs] = useState<PresentationPrefs>(() => loadPrefs());
@@ -88,19 +98,26 @@ export function App() {
   const [simulatedDate, setSimulatedDate] = useState<string | null>(null);
   const referenceDate = simulatedDate ?? todayIsoDate();
 
-  const [syncConfig, setSyncConfig] = useState<SyncConfig | null>(() => {
-    const paired = extractPairingFromHash(window.location.hash);
-    if (paired) {
-      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
-      const nextCfg: SyncConfig = {
-        endpointUrl: paired.endpointUrl,
-        secret: paired.secret,
-      };
-      saveSyncConfig(nextCfg);
-      return nextCfg;
+  const [initialPairingResult] = useState<{
+    pending: { endpointUrl: string; secret: string } | null;
+    rejected: boolean;
+  }>(() => {
+    const hash = window.location.hash;
+    if (!hasPairingHash(hash)) {
+      return { pending: null, rejected: false };
     }
-    return loadSyncConfig();
+    const parsed = extractPairingFromHash(hash);
+    // Immediately strip #pair= from the address bar so credentials never linger in browser history.
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    return { pending: parsed, rejected: parsed === null };
   });
+
+  const [pendingPairing, setPendingPairing] = useState<{
+    endpointUrl: string;
+    secret: string;
+  } | null>(initialPairingResult.pending);
+
+  const [syncConfig, setSyncConfig] = useState<SyncConfig | null>(() => loadSyncConfig());
   const [snapshot, setSnapshot] = useState<LedgerSnapshot>(() => {
     const cfg = loadSyncConfig();
     if (cfg) {
@@ -270,6 +287,15 @@ export function App() {
     };
   }, [persistSnapshot, showToast]);
 
+  // Notify once if an invalid/untrusted #pair= hash was stripped on load.
+  useEffect(() => {
+    if (!initialPairingResult.rejected) return;
+    showToast(
+      'Ignored invalid pairing link — endpoint must be https://script.google.com/macros/s/.../exec.',
+      { type: 'error' },
+    );
+  }, [initialPairingResult.rejected, showToast]);
+
   // Desktop keyboard shortcuts: "/" focuses search, "r" syncs, "⌘B" toggles side panel.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -282,7 +308,13 @@ export function App() {
           target.isContentEditable);
 
       if (inInput) return;
-      if (drawerState.open || cardDrawerState.open || settingsDrawerState.open || mobileSidebarOpen) {
+      if (
+        drawerState.open ||
+        cardDrawerState.open ||
+        settingsDrawerState.open ||
+        mobileSidebarOpen ||
+        Boolean(pendingPairing)
+      ) {
         return;
       }
 
@@ -304,6 +336,7 @@ export function App() {
     cardDrawerState.open,
     settingsDrawerState.open,
     mobileSidebarOpen,
+    pendingPairing,
     syncConfig,
     isSyncing,
     performSync,
@@ -387,7 +420,7 @@ export function App() {
       personalValuePct: number;
     }) => {
       const log: UsageLog = {
-        log_id: `log_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        log_id: generateLogId(),
         credit_id: args.creditId,
         used_date: args.usedDate,
         period_key: args.periodKey,
@@ -621,11 +654,22 @@ export function App() {
 
   const handleConnectSheet = useCallback(
     async (cfg: SyncConfig) => {
+      if (syncConfig && syncConfig.endpointUrl !== cfg.endpointUrl) {
+        clearLiveSnapshot();
+      }
       setSyncConfig(cfg);
       saveSyncConfig(cfg);
       await performSync(cfg, false);
     },
-    [performSync],
+    [performSync, syncConfig],
+  );
+
+  const handleConfirmPairing = useCallback(
+    async (cfg: SyncConfig) => {
+      await handleConnectSheet(cfg);
+      setPendingPairing(null);
+    },
+    [handleConnectSheet],
   );
 
   const handleDisconnectSheet = useCallback(() => {
@@ -1230,6 +1274,13 @@ export function App() {
           if (syncConfig) await performSync(syncConfig, false);
         }}
         onResetDemo={handleResetDemo}
+      />
+
+      <PairingConfirmModal
+        pending={pendingPairing}
+        existingConfig={syncConfig}
+        onConfirm={handleConfirmPairing}
+        onCancel={() => setPendingPairing(null)}
       />
     </div>
   );
