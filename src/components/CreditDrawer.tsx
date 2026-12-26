@@ -1,5 +1,24 @@
-import { type FormEvent, useState } from 'react';
-import { Trash2, X } from 'lucide-react';
+import { type FormEvent, useMemo, useState } from 'react';
+import { Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Drawer,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerPanel,
+  DrawerPopup,
+  DrawerTitle,
+} from '@/components/ui/drawer';
+import { Frame, FramePanel } from '@/components/ui/frame';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tabs, TabsList, TabsTab } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
+import { useIsMobile } from '@/hooks/use-media-query';
+import { cn } from '@/lib/utils';
 import type {
   Card,
   Credit,
@@ -17,11 +36,12 @@ import {
 } from '../lib/periods';
 
 interface CreditDrawerProps {
-  item: CreditStatusItem;
+  open: boolean;
+  item: CreditStatusItem | null;
   initialTab: 'log' | 'edit';
   cards: Card[];
   referenceDate: string;
-  onClose: () => void;
+  onOpenChange: (open: boolean) => void;
   onLogUsage: (args: {
     creditId: string;
     periodKey: string;
@@ -34,7 +54,84 @@ interface CreditDrawerProps {
   onSaveCredit: (credit: Credit) => Promise<void>;
 }
 
+const FREQUENCY_OPTIONS: { value: CreditFrequency; label: string }[] = [
+  { value: 'monthly', label: 'Monthly' },
+  { value: 'quarterly', label: 'Quarterly' },
+  { value: 'semiannual', label: 'Semiannual (H1 / H2)' },
+  { value: 'annual', label: 'Annual' },
+  { value: 'multi_year', label: 'Multi-year' },
+];
+
+const BASIS_OPTIONS: { value: ResetBasis; label: string }[] = [
+  { value: 'calendar', label: 'Calendar' },
+  { value: 'anniversary', label: 'Cardmember Anniversary' },
+];
+
+const TRACKING_OPTIONS: { value: TrackingMode; label: string }[] = [
+  { value: 'track', label: 'Track actively' },
+  { value: 'autopilot', label: 'Autopilot' },
+  { value: 'ignore', label: 'Ignore / Hide' },
+];
+
 export function CreditDrawer({
+  open,
+  item,
+  initialTab,
+  cards,
+  referenceDate,
+  onOpenChange,
+  onLogUsage,
+  onDeleteLog,
+  onSaveCredit,
+}: CreditDrawerProps) {
+  const isMobile = useIsMobile();
+
+  return (
+    <Drawer
+      open={open && Boolean(item)}
+      onOpenChange={onOpenChange}
+      position={isMobile ? 'bottom' : 'right'}
+    >
+      <DrawerPopup
+        variant={isMobile ? 'default' : 'inset'}
+        showBar={isMobile}
+        showCloseButton={!isMobile}
+        className={cn(
+          isMobile
+            ? '[--drawer-height:min(90dvh,760px)]'
+            : 'sm:max-w-lg',
+        )}
+      >
+        {item && (
+          <CreditDrawerContent
+            key={`${item.credit.credit_id}:${initialTab}:${referenceDate}:${open ? 'open' : 'closed'}`}
+            item={item}
+            initialTab={initialTab}
+            cards={cards}
+            referenceDate={referenceDate}
+            onClose={() => onOpenChange(false)}
+            onLogUsage={onLogUsage}
+            onDeleteLog={onDeleteLog}
+            onSaveCredit={onSaveCredit}
+          />
+        )}
+      </DrawerPopup>
+    </Drawer>
+  );
+}
+
+interface CreditDrawerContentProps {
+  item: CreditStatusItem;
+  initialTab: 'log' | 'edit';
+  cards: Card[];
+  referenceDate: string;
+  onClose: () => void;
+  onLogUsage: CreditDrawerProps['onLogUsage'];
+  onDeleteLog: CreditDrawerProps['onDeleteLog'];
+  onSaveCredit: CreditDrawerProps['onSaveCredit'];
+}
+
+function CreditDrawerContent({
   item,
   initialTab,
   cards,
@@ -43,7 +140,7 @@ export function CreditDrawer({
   onLogUsage,
   onDeleteLog,
   onSaveCredit,
-}: CreditDrawerProps) {
+}: CreditDrawerContentProps) {
   const [tab, setTab] = useState<'log' | 'edit'>(initialTab);
   const [saving, setSaving] = useState(false);
 
@@ -55,7 +152,12 @@ export function CreditDrawer({
   const [logNote, setLogNote] = useState<string>('');
 
   // Edit credit form state
-  const activeCards = cards.filter((c) => c.status === 'active');
+  const activeCards = useMemo(() => cards.filter((c) => c.status === 'active'), [cards]);
+  const cardSelectItems = useMemo(
+    () => activeCards.map((c) => ({ value: c.card_id, label: c.name })),
+    [activeCards],
+  );
+
   const [cardId, setCardId] = useState<string>(item.credit.card_id);
   const [name, setName] = useState<string>(item.credit.name);
   const [category, setCategory] = useState<string>(item.credit.category);
@@ -79,7 +181,7 @@ export function CreditDrawer({
   const [effectiveTo, setEffectiveTo] = useState<string>(item.credit.effective_to ?? '');
   const [notes, setNotes] = useState<string>(item.credit.notes ?? '');
 
-  // Live preview of override + annualized total while editing!
+  // Live preview of override + annualized total while editing
   const previewDraftCredit: Credit = {
     credit_id: item.credit.credit_id,
     card_id: cardId,
@@ -136,416 +238,443 @@ export function CreditDrawer({
   }
 
   return (
-    <div
-      className="drawer-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={item.credit.name}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="drawer-panel">
-        <div className="drawer-header">
-          <div>
-            <h2 className="drawer-title">{item.credit.name}</h2>
-            <p className="drawer-subtitle">
-              {item.card.name} · {item.period.label} ({formatShortDate(item.period.startDate)} –{' '}
-              {formatShortDate(item.period.endDate)})
-            </p>
-          </div>
-          <button
-            type="button"
-            className="btn btn-icon btn-ghost"
-            onClick={onClose}
-            aria-label="Close drawer"
-          >
-            <X size={18} />
-          </button>
+    <>
+      <DrawerHeader className="gap-1.5 pb-3">
+        <div className="flex items-center gap-2 pr-8">
+          <span
+            className="size-2.5 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/15"
+            style={{ backgroundColor: item.card.accent || 'var(--muted-foreground)' }}
+            aria-hidden="true"
+          />
+          <DrawerTitle className="truncate text-base font-semibold tracking-[-0.015em]">
+            {item.credit.name}
+          </DrawerTitle>
         </div>
+        <DrawerDescription className="text-xs">
+          {item.card.name} · {item.period.label} ({formatShortDate(item.period.startDate)} –{' '}
+          {formatShortDate(item.period.endDate)})
+        </DrawerDescription>
 
-        <div className="drawer-tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'log'}
-            className={`drawer-tab ${tab === 'log' ? 'active' : ''}`}
-            onClick={() => setTab('log')}
+        <div className="pt-2">
+          <Tabs
+            value={tab}
+            onValueChange={(v) => setTab(v as 'log' | 'edit')}
+            className="w-full"
           >
-            Log & History ({item.periodLogs.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'edit'}
-            className={`drawer-tab ${tab === 'edit' ? 'active' : ''}`}
-            onClick={() => setTab('edit')}
-          >
-            Customize Credit
-          </button>
+            <TabsList className="w-full" size="sm">
+              <TabsTab value="log">Log &amp; History ({item.periodLogs.length})</TabsTab>
+              <TabsTab value="edit">Customize Credit</TabsTab>
+            </TabsList>
+          </Tabs>
         </div>
+      </DrawerHeader>
 
-        <div className="drawer-body">
-          {tab === 'log' ? (
-            <>
-              <div className="stat-grid">
-                <div className="stat-box">
-                  <div className="stat-box-label">Allowance</div>
-                  <div className="stat-box-val">{formatCurrency(item.allowance)}</div>
+      <DrawerPanel className="space-y-5">
+        {tab === 'log' ? (
+          <>
+            <Frame>
+              <FramePanel className="overflow-hidden p-0">
+                <div className="grid grid-cols-3 gap-px bg-border">
+                  <div className="bg-background px-3 py-2.5">
+                    <div className="text-[11px] font-medium text-muted-foreground">Allowance</div>
+                    <div className="mt-0.5 text-base font-semibold tracking-[-0.02em] tabular-nums">
+                      {formatCurrency(item.allowance)}
+                    </div>
+                  </div>
+                  <div className="bg-background px-3 py-2.5">
+                    <div className="text-[11px] font-medium text-muted-foreground">Used</div>
+                    <div className="mt-0.5 text-base font-semibold tracking-[-0.02em] text-success-foreground tabular-nums">
+                      {formatCurrency(item.usedAmount)}
+                    </div>
+                  </div>
+                  <div className="bg-background px-3 py-2.5">
+                    <div className="text-[11px] font-medium text-muted-foreground">Remaining</div>
+                    <div className="mt-0.5 text-base font-semibold tracking-[-0.02em] tabular-nums">
+                      {formatCurrency(item.remainingAmount)}
+                    </div>
+                  </div>
                 </div>
-                <div className="stat-box">
-                  <div className="stat-box-label">Used</div>
-                  <div className="stat-box-val">{formatCurrency(item.usedAmount)}</div>
+              </FramePanel>
+            </Frame>
+
+            {item.credit.notes && (
+              <p className="rounded-lg border bg-muted/40 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
+                {item.credit.notes}
+              </p>
+            )}
+
+            <form className="space-y-4" onSubmit={handleLogSubmit}>
+              <h3 className="text-[11px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">
+                Log Usage for {item.period.label}
+              </h3>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="log-amount">Amount ($)</Label>
+                  <Input
+                    id="log-amount"
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    required
+                    className="font-mono"
+                    value={logAmount}
+                    onChange={(e) => setLogAmount(e.target.value)}
+                    placeholder="0.00"
+                  />
                 </div>
-                <div className="stat-box">
-                  <div className="stat-box-label">Remaining</div>
-                  <div className="stat-box-val">{formatCurrency(item.remainingAmount)}</div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="log-date">Date</Label>
+                  <Input
+                    id="log-date"
+                    type="date"
+                    required
+                    className="font-mono"
+                    value={logDate}
+                    onChange={(e) => setLogDate(e.target.value)}
+                  />
                 </div>
               </div>
 
-              {item.credit.notes && (
-                <p className="field-hint" style={{ margin: 0, lineHeight: 1.5 }}>
-                  {item.credit.notes}
-                </p>
+              {item.remainingAmount > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    className="font-mono"
+                    onClick={() => setLogAmount(String(item.remainingAmount))}
+                  >
+                    Remaining ({formatCurrency(item.remainingAmount)})
+                  </Button>
+                  {item.remainingAmount >= 10 && (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      className="font-mono"
+                      onClick={() => setLogAmount(String(roundCents(item.remainingAmount / 2)))}
+                    >
+                      Half ({formatCurrency(roundCents(item.remainingAmount / 2))})
+                    </Button>
+                  )}
+                  {item.allowance !== item.remainingAmount && (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      className="font-mono"
+                      onClick={() => setLogAmount(String(item.allowance))}
+                    >
+                      Full ({formatCurrency(item.allowance)})
+                    </Button>
+                  )}
+                </div>
               )}
 
-              <form className="form-section" onSubmit={handleLogSubmit}>
-                <h3 className="form-section-title">Log Usage for {item.period.label}</h3>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="log-note">Note (optional)</Label>
+                <Input
+                  id="log-note"
+                  type="text"
+                  value={logNote}
+                  onChange={(e) => setLogNote(e.target.value)}
+                  placeholder="e.g., Uber Eats pickup, United TravelBank…"
+                />
+              </div>
 
-                <div className="field-grid-2">
-                  <div className="field">
-                    <label htmlFor="log-amount">Amount ($)</label>
-                    <input
-                      id="log-amount"
-                      type="number"
-                      step="0.01"
-                      min="0.01"
-                      required
-                      className="mono"
-                      value={logAmount}
-                      onChange={(e) => setLogAmount(e.target.value)}
-                      placeholder="0.00"
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="log-date">Date</label>
-                    <input
-                      id="log-date"
-                      type="date"
-                      required
-                      className="mono"
-                      value={logDate}
-                      onChange={(e) => setLogDate(e.target.value)}
-                    />
-                  </div>
-                </div>
+              <Button
+                id="btn-submit-log"
+                type="submit"
+                loading={saving}
+                disabled={saving || !logAmount || Number(logAmount) <= 0}
+                className="w-full border-success bg-success text-white hover:bg-success/90 dark:text-stone-950"
+              >
+                {saving ? 'Saving…' : 'Record Usage'}
+              </Button>
+            </form>
 
-                {item.remainingAmount > 0 && (
-                  <div className="quick-amount-row">
-                    <button
-                      type="button"
-                      className="quick-amount-btn"
-                      onClick={() => setLogAmount(String(item.remainingAmount))}
-                    >
-                      Remaining ({formatCurrency(item.remainingAmount)})
-                    </button>
-                    {item.remainingAmount >= 10 && (
-                      <button
-                        type="button"
-                        className="quick-amount-btn"
-                        onClick={() => setLogAmount(String(roundCents(item.remainingAmount / 2)))}
-                      >
-                        Half ({formatCurrency(roundCents(item.remainingAmount / 2))})
-                      </button>
-                    )}
-                    {item.allowance !== item.remainingAmount && (
-                      <button
-                        type="button"
-                        className="quick-amount-btn"
-                        onClick={() => setLogAmount(String(item.allowance))}
-                      >
-                        Full ({formatCurrency(item.allowance)})
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                <div className="field">
-                  <label htmlFor="log-note">Note (optional)</label>
-                  <input
-                    id="log-note"
-                    type="text"
-                    value={logNote}
-                    onChange={(e) => setLogNote(e.target.value)}
-                    placeholder="e.g., Uber Eats pickup, United TravelBank…"
-                  />
-                </div>
-
-                <button
-                  id="btn-submit-log"
-                  type="submit"
-                  className="btn btn-emerald"
-                  disabled={saving || !logAmount || Number(logAmount) <= 0}
-                >
-                  {saving ? 'Saving…' : 'Record Usage'}
-                </button>
-              </form>
-
-              <div className="form-section">
-                <h3 className="form-section-title">
-                  Logged in {item.period.label} ({item.periodLogs.length})
-                </h3>
-                {item.periodLogs.length === 0 ? (
-                  <p className="field-hint" style={{ margin: 0 }}>
-                    No usage recorded for this cycle yet.
-                  </p>
-                ) : (
-                  <div className="log-history-list">
+            <div className="space-y-2.5 pt-1">
+              <h3 className="text-[11px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">
+                Logged in {item.period.label} ({item.periodLogs.length})
+              </h3>
+              {item.periodLogs.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  No usage recorded for this cycle yet.
+                </p>
+              ) : (
+                <Frame>
+                  <FramePanel className="overflow-hidden divide-y divide-border p-0">
                     {item.periodLogs.map((log) => (
-                      <div key={log.log_id} className="log-history-item">
-                        <div className="log-history-meta">
-                          <span className="log-history-amount">
+                      <div
+                        key={log.log_id}
+                        className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                      >
+                        <div className="flex min-w-0 flex-col gap-0.5">
+                          <span className="font-mono text-xs font-medium text-foreground tabular-nums">
                             {formatCurrency(log.amount_used)} · {formatShortDate(log.used_date)}
                           </span>
-                          {log.note && <span className="log-history-note">{log.note}</span>}
+                          {log.note && (
+                            <span className="truncate text-xs text-muted-foreground">
+                              {log.note}
+                            </span>
+                          )}
                         </div>
-                        <button
-                          type="button"
-                          className="btn btn-icon btn-danger-ghost"
-                          onClick={() => onDeleteLog(log.log_id)}
+                        <Button
+                          size="icon-xs"
+                          variant="ghost"
+                          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive-foreground"
+                          onClick={() => void onDeleteLog(log.log_id)}
                           title="Delete this log entry"
                           aria-label={`Delete log of ${formatCurrency(log.amount_used)}`}
                         >
-                          <Trash2 size={14} />
-                        </button>
+                          <Trash2 className="size-3.5" />
+                        </Button>
                       </div>
                     ))}
-                  </div>
-                )}
-              </div>
-            </>
-          ) : (
-            <form id="credit-edit-form" className="form-section" onSubmit={handleSaveCreditSubmit}>
-              <div className="field-grid-2">
-                <div className="field">
-                  <label htmlFor="edit-card">Card</label>
-                  <select
-                    id="edit-card"
-                    value={cardId}
-                    onChange={(e) => setCardId(e.target.value)}
-                    required
-                  >
-                    {activeCards.map((c) => (
-                      <option key={c.card_id} value={c.card_id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="field">
-                  <label htmlFor="edit-category">Category</label>
-                  <input
-                    id="edit-category"
-                    type="text"
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    placeholder="Travel, Dining, Shopping…"
-                  />
-                </div>
-              </div>
-
-              <div className="field">
-                <label htmlFor="edit-name">Credit Name</label>
-                <input
-                  id="edit-name"
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g., Uber Cash"
-                />
-              </div>
-
-              <div className="field-grid-2">
-                <div className="field">
-                  <label htmlFor="edit-amount">Base Amount ($)</label>
-                  <input
-                    id="edit-amount"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    required
-                    className="mono"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                  />
-                </div>
-
-                <div className="field">
-                  <label htmlFor="edit-frequency">Reset Cycle</label>
-                  <select
-                    id="edit-frequency"
-                    value={frequency}
-                    onChange={(e) => setFrequency(e.target.value as CreditFrequency)}
-                  >
-                    <option value="monthly">Monthly</option>
-                    <option value="quarterly">Quarterly</option>
-                    <option value="semiannual">Semiannual (H1 / H2)</option>
-                    <option value="annual">Annual</option>
-                    <option value="multi_year">Multi-year</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="field-grid-2">
-                <div className="field">
-                  <label htmlFor="edit-basis">Reset Basis</label>
-                  <select
-                    id="edit-basis"
-                    value={resetBasis}
-                    onChange={(e) => setResetBasis(e.target.value as ResetBasis)}
-                  >
-                    <option value="calendar">Calendar</option>
-                    <option value="anniversary">Cardmember Anniversary</option>
-                  </select>
-                </div>
-
-                <div className="field">
-                  <label htmlFor="edit-mode">Tracking Mode</label>
-                  <select
-                    id="edit-mode"
-                    value={trackingMode}
-                    onChange={(e) => setTrackingMode(e.target.value as TrackingMode)}
-                  >
-                    <option value="track">Track actively</option>
-                    <option value="autopilot">Autopilot</option>
-                    <option value="ignore">Ignore / Hide</option>
-                  </select>
-                </div>
-              </div>
-
-              {frequency === 'multi_year' && (
-                <div className="field">
-                  <label htmlFor="edit-interval">Interval (Years)</label>
-                  <input
-                    id="edit-interval"
-                    type="number"
-                    min="1"
-                    max="10"
-                    className="mono"
-                    value={intervalYears}
-                    onChange={(e) => setIntervalYears(e.target.value)}
-                  />
-                </div>
+                  </FramePanel>
+                </Frame>
               )}
+            </div>
+          </>
+        ) : (
+          <form id="credit-edit-form" className="space-y-4" onSubmit={handleSaveCreditSubmit}>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="edit-card">Card</Label>
+                <Select
+                  items={cardSelectItems}
+                  value={cardId}
+                  onValueChange={(v) => {
+                    if (v) setCardId(v);
+                  }}
+                >
+                  <SelectTrigger id="edit-card" className="min-w-0">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectPopup alignItemWithTrigger={false}>
+                    {cardSelectItems.map((c) => (
+                      <SelectItem key={c.value} value={c.value}>
+                        {c.label}
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+              </div>
 
-              <div className="field">
-                <label htmlFor="edit-overrides">Period Overrides (optional)</label>
-                <input
-                  id="edit-overrides"
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="edit-category">Category</Label>
+                <Input
+                  id="edit-category"
                   type="text"
-                  className="mono"
-                  value={periodOverrides}
-                  onChange={(e) => setPeriodOverrides(e.target.value)}
-                  placeholder="e.g., 12=35 or Q4=100 or 2026-12=35"
-                />
-                <span className="field-hint highlight">
-                  Annualized: {formatCurrency(previewAnnual)}/yr · {item.period.label}:{' '}
-                  {formatCurrency(previewCurrentPeriod.allowance)}
-                  {previewCurrentPeriod.overrideApplied ? ' (override)' : ''}
-                </span>
-              </div>
-
-              <div className="field-grid-2">
-                <div className="field">
-                  <label htmlFor="edit-personal-pct">My Valuation (%)</label>
-                  <input
-                    id="edit-personal-pct"
-                    type="number"
-                    min="0"
-                    max="100"
-                    className="mono"
-                    value={personalValuePct}
-                    onChange={(e) => setPersonalValuePct(e.target.value)}
-                  />
-                </div>
-
-                <div className="field" style={{ justifyContent: 'flex-end' }}>
-                  <label
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      paddingBottom: 9,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={enrollmentRequired}
-                      onChange={(e) => setEnrollmentRequired(e.target.checked)}
-                      style={{ width: 'auto' }}
-                    />
-                    <span>Enrollment required</span>
-                  </label>
-                </div>
-              </div>
-
-              <div className="field-grid-2">
-                <div className="field">
-                  <label htmlFor="edit-effective-from">Effective From (optional)</label>
-                  <input
-                    id="edit-effective-from"
-                    type="date"
-                    className="mono"
-                    value={effectiveFrom}
-                    onChange={(e) => setEffectiveFrom(e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="edit-effective-to">Effective To (optional)</label>
-                  <input
-                    id="edit-effective-to"
-                    type="date"
-                    className="mono"
-                    value={effectiveTo}
-                    onChange={(e) => setEffectiveTo(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="field">
-                <label htmlFor="edit-notes">Notes</label>
-                <textarea
-                  id="edit-notes"
-                  rows={2}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Terms, merchant rules, or personal reminders…"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  placeholder="Travel, Dining, Shopping…"
                 />
               </div>
-            </form>
-          )}
-        </div>
+            </div>
 
-        {tab === 'edit' && (
-          <div className="drawer-footer">
-            <button type="button" className="btn btn-ghost" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              id="btn-save-credit"
-              type="submit"
-              form="credit-edit-form"
-              className="btn btn-primary"
-              disabled={saving || !name.trim() || !cardId}
-            >
-              {saving ? 'Saving…' : 'Save Changes'}
-            </button>
-          </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="edit-name">Credit Name</Label>
+              <Input
+                id="edit-name"
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g., Uber Cash"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="edit-amount">Base Amount ($)</Label>
+                <Input
+                  id="edit-amount"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  required
+                  className="font-mono"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="edit-frequency">Reset Cycle</Label>
+                <Select
+                  items={FREQUENCY_OPTIONS}
+                  value={frequency}
+                  onValueChange={(v) => {
+                    if (v) setFrequency(v as CreditFrequency);
+                  }}
+                >
+                  <SelectTrigger id="edit-frequency" className="min-w-0">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectPopup alignItemWithTrigger={false}>
+                    {FREQUENCY_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="edit-basis">Reset Basis</Label>
+                <Select
+                  items={BASIS_OPTIONS}
+                  value={resetBasis}
+                  onValueChange={(v) => {
+                    if (v) setResetBasis(v as ResetBasis);
+                  }}
+                >
+                  <SelectTrigger id="edit-basis" className="min-w-0">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectPopup alignItemWithTrigger={false}>
+                    {BASIS_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="edit-mode">Tracking Mode</Label>
+                <Select
+                  items={TRACKING_OPTIONS}
+                  value={trackingMode}
+                  onValueChange={(v) => {
+                    if (v) setTrackingMode(v as TrackingMode);
+                  }}
+                >
+                  <SelectTrigger id="edit-mode" className="min-w-0">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectPopup alignItemWithTrigger={false}>
+                    {TRACKING_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+              </div>
+            </div>
+
+            {frequency === 'multi_year' && (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="edit-interval">Interval (Years)</Label>
+                <Input
+                  id="edit-interval"
+                  type="number"
+                  min="1"
+                  max="10"
+                  className="font-mono"
+                  value={intervalYears}
+                  onChange={(e) => setIntervalYears(e.target.value)}
+                />
+              </div>
+            )}
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="edit-overrides">Period Overrides (optional)</Label>
+              <Input
+                id="edit-overrides"
+                type="text"
+                className="font-mono"
+                value={periodOverrides}
+                onChange={(e) => setPeriodOverrides(e.target.value)}
+                placeholder="e.g., 12=35 or Q4=100 or 2026-12=35"
+              />
+              <span className="font-mono text-xs text-success-foreground tabular-nums">
+                Annualized: {formatCurrency(previewAnnual)}/yr · {item.period.label}:{' '}
+                {formatCurrency(previewCurrentPeriod.allowance)}
+                {previewCurrentPeriod.overrideApplied ? ' (override)' : ''}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="edit-personal-pct">My Valuation (%)</Label>
+                <Input
+                  id="edit-personal-pct"
+                  type="number"
+                  min="0"
+                  max="100"
+                  className="font-mono"
+                  value={personalValuePct}
+                  onChange={(e) => setPersonalValuePct(e.target.value)}
+                />
+              </div>
+
+              <label className="flex h-9 cursor-pointer items-center gap-2.5 text-sm text-foreground sm:h-8">
+                <Checkbox
+                  checked={enrollmentRequired}
+                  onCheckedChange={(checked) => setEnrollmentRequired(Boolean(checked))}
+                />
+                <span>Enrollment required</span>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="edit-effective-from">Effective From (optional)</Label>
+                <Input
+                  id="edit-effective-from"
+                  type="date"
+                  className="font-mono"
+                  value={effectiveFrom}
+                  onChange={(e) => setEffectiveFrom(e.target.value)}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="edit-effective-to">Effective To (optional)</Label>
+                <Input
+                  id="edit-effective-to"
+                  type="date"
+                  className="font-mono"
+                  value={effectiveTo}
+                  onChange={(e) => setEffectiveTo(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="edit-notes">Notes</Label>
+              <Textarea
+                id="edit-notes"
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Terms, merchant rules, or personal reminders…"
+              />
+            </div>
+          </form>
         )}
-      </div>
-    </div>
+      </DrawerPanel>
+
+      {tab === 'edit' && (
+        <DrawerFooter>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            id="btn-save-credit"
+            type="submit"
+            form="credit-edit-form"
+            loading={saving}
+            disabled={saving || !name.trim() || !cardId}
+          >
+            {saving ? 'Saving…' : 'Save Changes'}
+          </Button>
+        </DrawerFooter>
+      )}
+    </>
   );
 }

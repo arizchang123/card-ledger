@@ -9,6 +9,22 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@/components/ui/collapsible';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty';
+import { Frame, FrameHeader, FramePanel } from '@/components/ui/frame';
+import { toastManager } from '@/components/ui/toast';
+import { Tooltip, TooltipPopup, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 import type {
   Card,
   Credit,
@@ -54,12 +70,6 @@ import { CreditRow } from './components/CreditRow';
 import { CreditDrawer } from './components/CreditDrawer';
 import { CardDrawer, type CardDrawerTab } from './components/CardDrawer';
 import { SyncDrawer } from './components/SyncDrawer';
-
-interface ToastState {
-  id: number;
-  message: string;
-  undoLogId?: string;
-}
 
 const THEME_ORDER: ThemeMode[] = ['system', 'light', 'dark'];
 
@@ -109,27 +119,46 @@ export function App() {
   }>({ open: false, initialView: 'wallet', editCardId: null });
   const [syncDrawerOpen, setSyncDrawerOpen] = useState(false);
   const [dismissedUpdatesBanner, setDismissedUpdatesBanner] = useState(false);
-  const [toast, setToast] = useState<ToastState | null>(null);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
+  const deleteLogRef = useRef<(logId: string) => Promise<void>>(async () => {});
 
-  const showToast = useCallback((message: string, undoLogId?: string) => {
-    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    setToast({ id: Date.now(), message, undoLogId });
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 4800);
-  }, []);
+  const showToast = useCallback(
+    (
+      message: string,
+      options?: {
+        type?: 'success' | 'error' | 'info' | 'warning';
+        undoLogId?: string;
+      },
+    ) => {
+      const undoLogId = options?.undoLogId;
+      toastManager.add({
+        title: message,
+        type: options?.type,
+        timeout: undoLogId ? 5200 : 3800,
+        actionProps: undoLogId
+          ? {
+              children: 'Undo',
+              onClick: () => {
+                void deleteLogRef.current(undoLogId);
+              },
+            }
+          : undefined,
+      });
+    },
+    [],
+  );
 
-  // Apply light/dark theme cleanly.
+  // Apply light/dark theme cleanly to both class (.dark for Tailwind/coss) and data-theme.
   useEffect(() => {
     const root = document.documentElement;
     const apply = () => {
-      if (prefs.theme === 'system') {
-        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        root.dataset.theme = prefersDark ? 'dark' : 'light';
-      } else {
-        root.dataset.theme = prefs.theme;
-      }
+      const isDark =
+        prefs.theme === 'system'
+          ? window.matchMedia('(prefers-color-scheme: dark)').matches
+          : prefs.theme === 'dark';
+      root.classList.toggle('dark', isDark);
+      root.dataset.theme = isDark ? 'dark' : 'light';
     };
     apply();
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
@@ -149,13 +178,10 @@ export function App() {
     setFilters((prev) => ({ ...prev, ...patch }));
   }, []);
 
-  const persistSnapshot = useCallback(
-    (next: LedgerSnapshot, isLive: boolean) => {
-      setSnapshot(next);
-      saveCachedSnapshot(isLive ? 'live' : 'demo', next);
-    },
-    [],
-  );
+  const persistSnapshot = useCallback((next: LedgerSnapshot, isLive: boolean) => {
+    setSnapshot(next);
+    saveCachedSnapshot(isLive ? 'live' : 'demo', next);
+  }, []);
 
   const performSync = useCallback(
     async (cfg: SyncConfig, silent = false) => {
@@ -172,12 +198,14 @@ export function App() {
         saveSyncConfig(updatedCfg);
         persistSnapshot(remote, true);
         if (!silent) {
-          showToast(`Synced ${remote.credits.length} credits from ${updatedCfg.sheetTitle || 'Sheet'}`);
+          showToast(`Synced ${remote.credits.length} credits from ${updatedCfg.sheetTitle || 'Sheet'}`, {
+            type: 'success',
+          });
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         setSyncError(msg);
-        if (!silent) showToast(`Sync failed: ${msg}`);
+        if (!silent) showToast(`Sync failed: ${msg}`, { type: 'error' });
       } finally {
         setIsSyncing(false);
       }
@@ -206,6 +234,7 @@ export function App() {
         if (isFreshPair) {
           showToast(
             `Paired & synced ${remote.credits.length} credits from ${updatedCfg.sheetTitle || 'Sheet'}`,
+            { type: 'success' },
           );
         }
       })
@@ -220,7 +249,7 @@ export function App() {
     };
   }, [persistSnapshot, showToast]);
 
-  // Desktop keyboard shortcuts: "/" focuses search, "r" syncs, "Escape" closes drawers.
+  // Desktop keyboard shortcuts: "/" focuses search, "r" syncs. (Base UI handles Escape on drawers.)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -231,14 +260,8 @@ export function App() {
           target.tagName === 'SELECT' ||
           target.isContentEditable);
 
-      if (e.key === 'Escape') {
-        if (drawerState.open) setDrawerState((s) => ({ ...s, open: false }));
-        if (cardDrawerState.open) setCardDrawerState((s) => ({ ...s, open: false }));
-        if (syncDrawerOpen) setSyncDrawerOpen(false);
-        return;
-      }
-
       if (inInput) return;
+      if (drawerState.open || cardDrawerState.open || syncDrawerOpen) return;
 
       if (e.key === '/') {
         e.preventDefault();
@@ -321,7 +344,10 @@ export function App() {
 
       const creditName =
         snapshot.credits.find((c) => c.credit_id === args.creditId)?.name ?? 'credit';
-      showToast(`Logged ${formatCurrency(log.amount_used)} for ${creditName}`, log.log_id);
+      showToast(`Logged ${formatCurrency(log.amount_used)} for ${creditName}`, {
+        type: 'success',
+        undoLogId: log.log_id,
+      });
 
       if (syncConfig) {
         try {
@@ -331,7 +357,7 @@ export function App() {
           persistSnapshot(prevSnapshot, true);
           const msg = err instanceof Error ? err.message : String(err);
           setSyncError(msg);
-          showToast(`Could not save to Sheet: ${msg}`);
+          showToast(`Could not save to Sheet: ${msg}`, { type: 'error' });
         }
       }
     },
@@ -362,7 +388,7 @@ export function App() {
         updatedAt: new Date().toISOString(),
       };
       persistSnapshot(nextSnapshot, Boolean(syncConfig));
-      showToast('Removed usage entry');
+      showToast('Removed usage entry', { type: 'info' });
 
       if (syncConfig) {
         try {
@@ -372,12 +398,16 @@ export function App() {
           persistSnapshot(prevSnapshot, true);
           const msg = err instanceof Error ? err.message : String(err);
           setSyncError(msg);
-          showToast(`Could not delete in Sheet: ${msg}`);
+          showToast(`Could not delete in Sheet: ${msg}`, { type: 'error' });
         }
       }
     },
     [snapshot, syncConfig, persistSnapshot, showToast],
   );
+
+  useEffect(() => {
+    deleteLogRef.current = handleDeleteLog;
+  }, [handleDeleteLog]);
 
   const handleSaveCredit = useCallback(
     async (credit: Credit) => {
@@ -392,7 +422,7 @@ export function App() {
         updatedAt: new Date().toISOString(),
       };
       persistSnapshot(nextSnapshot, Boolean(syncConfig));
-      showToast(`Updated ${credit.name}`);
+      showToast(`Updated ${credit.name}`, { type: 'success' });
 
       if (syncConfig) {
         try {
@@ -402,7 +432,7 @@ export function App() {
           persistSnapshot(prevSnapshot, true);
           const msg = err instanceof Error ? err.message : String(err);
           setSyncError(msg);
-          showToast(`Could not update Sheet: ${msg}`);
+          showToast(`Could not update Sheet: ${msg}`, { type: 'error' });
         }
       }
     },
@@ -422,7 +452,9 @@ export function App() {
         updatedAt: new Date().toISOString(),
       };
       persistSnapshot(nextSnapshot, Boolean(syncConfig));
-      showToast(isNew ? `Added ${card.short_name}` : `Updated ${card.short_name}`);
+      showToast(isNew ? `Added ${card.short_name}` : `Updated ${card.short_name}`, {
+        type: 'success',
+      });
 
       if (syncConfig) {
         try {
@@ -432,7 +464,7 @@ export function App() {
           persistSnapshot(prevSnapshot, true);
           const msg = err instanceof Error ? err.message : String(err);
           setSyncError(msg);
-          showToast(`Could not update Sheet: ${msg}`);
+          showToast(`Could not update Sheet: ${msg}`, { type: 'error' });
         }
       }
     },
@@ -453,6 +485,7 @@ export function App() {
         newCredits.length > 0
           ? `Added ${card.short_name} + ${newCredits.length} ${newCredits.length === 1 ? 'credit' : 'credits'}`
           : `Added ${card.short_name}`,
+        { type: 'success' },
       );
 
       if (syncConfig) {
@@ -463,7 +496,7 @@ export function App() {
           persistSnapshot(prevSnapshot, true);
           const msg = err instanceof Error ? err.message : String(err);
           setSyncError(msg);
-          showToast(`Could not save card to Sheet: ${msg}`);
+          showToast(`Could not save card to Sheet: ${msg}`, { type: 'error' });
         }
       }
     },
@@ -505,6 +538,7 @@ export function App() {
       const changeCount = (cardUpdate ? 1 : 0) + creditUpdates.length;
       showToast(
         `Applied ${changeCount} catalog ${changeCount === 1 ? 'update' : 'updates'} to ${cardLabel}`,
+        { type: 'success' },
       );
 
       if (syncConfig) {
@@ -515,7 +549,7 @@ export function App() {
           persistSnapshot(prevSnapshot, true);
           const msg = err instanceof Error ? err.message : String(err);
           setSyncError(msg);
-          showToast(`Could not apply updates to Sheet: ${msg}`);
+          showToast(`Could not apply updates to Sheet: ${msg}`, { type: 'error' });
         }
       }
     },
@@ -537,18 +571,18 @@ export function App() {
     setSyncError(null);
     const demo = loadCachedSnapshot('demo') ?? buildDemoSnapshot();
     setSnapshot(demo);
-    showToast('Disconnected Google Sheet — back in Demo Mode');
+    showToast('Disconnected Google Sheet — back in Demo Mode', { type: 'info' });
   }, [showToast]);
 
   const handleResetDemo = useCallback(() => {
     clearDemoSnapshot();
     const fresh = buildDemoSnapshot(referenceDate);
     persistSnapshot(fresh, false);
-    showToast('Reset demo portfolio');
+    showToast('Reset demo portfolio', { type: 'info' });
   }, [persistSnapshot, referenceDate, showToast]);
 
-  const toggleGroupCollapsed = (groupId: string) => {
-    setCollapsedGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
+  const setGroupOpen = (groupId: string, open: boolean) => {
+    setCollapsedGroups((prev) => ({ ...prev, [groupId]: !open }));
   };
 
   const cycleTheme = () => {
@@ -570,7 +604,7 @@ export function App() {
     Boolean(filters.search.trim()) || filters.cardId !== 'all' || filters.frequency !== 'all';
 
   return (
-    <div className="app-shell">
+    <div className="isolate relative flex min-h-dvh flex-col bg-canvas pb-[calc(4rem+env(safe-area-inset-bottom,0px))]">
       <Header
         syncConfig={syncConfig}
         isSyncing={isSyncing}
@@ -592,79 +626,79 @@ export function App() {
         }
       />
 
-      <main className="main-container">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-4 pt-5 sm:px-6 sm:pt-6">
         {syncError && (
-          <div className="inline-banner error" role="alert">
-            <div className="inline-banner-text">
-              <AlertCircle size={16} style={{ flexShrink: 0 }} />
-              <span>{syncError}</span>
-            </div>
+          <Alert variant="error" className="items-center">
+            <AlertCircle />
+            <AlertDescription className="text-foreground">
+              <p className="m-0">{syncError}</p>
+            </AlertDescription>
             {syncConfig && (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => void performSync(syncConfig, false)}
-              >
-                Retry
-              </button>
+              <AlertAction>
+                <Button size="sm" variant="outline" onClick={() => void performSync(syncConfig, false)}>
+                  Retry
+                </Button>
+              </AlertAction>
             )}
-          </div>
+          </Alert>
         )}
 
         {!syncConfig && (
-          <div className="inline-banner">
-            <div className="inline-banner-text">
-              <Database size={15} style={{ flexShrink: 0, color: 'var(--amber)' }} />
-              <span>
-                <strong>Demo Portfolio</strong> — try checking off credits, adding cards from the{' '}
-                <strong>Cards</strong> catalog, or clicking <strong>Uber Cash</strong> to inspect
-                the <span className="mono">12=35</span> December override.
-              </span>
-            </div>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => setSyncDrawerOpen(true)}
-            >
-              Connect Sheet
-            </button>
-          </div>
+          <Alert className="items-center bg-background shadow-xs/5">
+            <Database className="text-warning" />
+            <AlertDescription className="text-xs leading-relaxed sm:text-[13px]">
+              <p className="m-0">
+                <strong className="font-medium text-foreground">Demo Portfolio</strong> — try
+                checking off credits, adding cards from the{' '}
+                <strong className="font-medium text-foreground">Cards</strong> catalog, or clicking{' '}
+                <strong className="font-medium text-foreground">Uber Cash</strong> to inspect the{' '}
+                <span className="rounded bg-muted px-1 py-0.5 font-mono text-[11px] text-foreground">
+                  12=35
+                </span>{' '}
+                December override.
+              </p>
+            </AlertDescription>
+            <AlertAction>
+              <Button size="sm" onClick={() => setSyncDrawerOpen(true)}>
+                Connect Sheet
+              </Button>
+            </AlertAction>
+          </Alert>
         )}
 
         {catalogDiffs.length > 0 && !dismissedUpdatesBanner && (
-          <div className="inline-banner updates" role="status">
-            <div className="inline-banner-text">
-              <Sparkles size={15} style={{ flexShrink: 0, color: 'var(--amber)' }} />
-              <span>
-                <strong>
+          <Alert variant="warning" role="status" className="items-center">
+            <Sparkles />
+            <AlertDescription className="text-xs leading-relaxed sm:text-[13px]">
+              <p className="m-0">
+                <strong className="font-medium text-foreground">
                   Catalog updates available for {catalogDiffs.length}{' '}
                   {catalogDiffs.length === 1 ? 'card' : 'cards'}
                 </strong>{' '}
                 ({catalogDiffs.map((d) => d.card.short_name).join(', ')}) — verified{' '}
-                <span className="mono">{CARD_CATALOG.lastAudited}</span>.
-              </span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-              <button
+                <span className="font-mono text-foreground">{CARD_CATALOG.lastAudited}</span>.
+              </p>
+            </AlertDescription>
+            <AlertAction>
+              <Button
                 id="btn-review-catalog-updates"
-                type="button"
-                className="btn btn-primary"
+                size="sm"
                 onClick={() =>
                   setCardDrawerState({ open: true, initialView: 'updates', editCardId: null })
                 }
               >
                 Review Updates
-              </button>
-              <button
-                type="button"
-                className="btn btn-icon btn-ghost"
+              </Button>
+              <Button
+                size="icon-sm"
+                variant="ghost"
                 onClick={() => setDismissedUpdatesBanner(true)}
                 aria-label="Dismiss catalog updates banner"
               >
-                <X size={15} />
-              </button>
-            </div>
-          </div>
+                <X className="size-3.5" />
+              </Button>
+            </AlertAction>
+          </Alert>
         )}
 
         <SummaryStrip
@@ -686,57 +720,67 @@ export function App() {
           onChangeSimulatedDate={setSimulatedDate}
         />
 
-        <section className="queue-sections" aria-label="Credits action queue">
+        <section className="flex flex-col gap-4" aria-label="Credits action queue">
           {groups.length === 0 ? (
-            <div className="empty-state">
-              <h3>
-                {snapshot.cards.length === 0
-                  ? 'No cards added yet'
-                  : snapshot.credits.length === 0
-                    ? 'No credits tracked yet'
-                    : 'No credits match these filters'}
-              </h3>
-              <p>
-                {snapshot.cards.length === 0
-                  ? 'Add your first card from the verified 2026 catalog to pre-fill its annual fee and perks.'
-                  : snapshot.credits.length === 0
-                    ? 'Add a card from the catalog to start tracking its statement credits.'
-                    : hasActiveFilters
-                      ? 'Try clearing your search or switching card/cycle filters.'
-                      : 'Toggle Completed, Autopilot, or Ignored chips above to inspect non-actionable perks.'}
-              </p>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-                {hasActiveFilters && (
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => setFilters({ search: '', cardId: 'all', frequency: 'all' })}
-                  >
-                    <RotateCcw size={14} />
-                    <span>Clear filters</span>
-                  </button>
-                )}
-                {(snapshot.cards.length === 0 || snapshot.credits.length === 0) && (
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() =>
-                      setCardDrawerState({
-                        open: true,
-                        initialView: 'catalog',
-                        editCardId: null,
-                      })
-                    }
-                  >
-                    <CreditCard size={14} />
-                    <span>Add Card</span>
-                  </button>
-                )}
-              </div>
-            </div>
+            <Frame>
+              <FramePanel className="p-0">
+                <Empty className="py-14">
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <CreditCard />
+                    </EmptyMedia>
+                    <EmptyTitle className="text-base font-semibold">
+                      {snapshot.cards.length === 0
+                        ? 'No cards added yet'
+                        : snapshot.credits.length === 0
+                          ? 'No credits tracked yet'
+                          : 'No credits match these filters'}
+                    </EmptyTitle>
+                    <EmptyDescription>
+                      {snapshot.cards.length === 0
+                        ? 'Add your first card from the verified 2026 catalog to pre-fill its annual fee and perks.'
+                        : snapshot.credits.length === 0
+                          ? 'Add a card from the catalog to start tracking its statement credits.'
+                          : hasActiveFilters
+                            ? 'Try clearing your search or switching card/cycle filters.'
+                            : 'Toggle Completed, Autopilot, or Ignored chips above to inspect non-actionable perks.'}
+                    </EmptyDescription>
+                  </EmptyHeader>
+                  <EmptyContent>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      {hasActiveFilters && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setFilters({ search: '', cardId: 'all', frequency: 'all' })}
+                        >
+                          <RotateCcw className="size-3.5" />
+                          <span>Clear filters</span>
+                        </Button>
+                      )}
+                      {(snapshot.cards.length === 0 || snapshot.credits.length === 0) && (
+                        <Button
+                          size="sm"
+                          onClick={() =>
+                            setCardDrawerState({
+                              open: true,
+                              initialView: 'catalog',
+                              editCardId: null,
+                            })
+                          }
+                        >
+                          <CreditCard className="size-3.5" />
+                          <span>Add Card</span>
+                        </Button>
+                      )}
+                    </div>
+                  </EmptyContent>
+                </Empty>
+              </FramePanel>
+            </Frame>
           ) : (
             groups.map((group) => {
-              const isCollapsed = Boolean(collapsedGroups[group.id]);
+              const isOpen = !collapsedGroups[group.id];
               const groupRemaining =
                 prefs.valueMode === 'personal' ? group.remainingPersonal : group.remainingFace;
               const ytdForCard =
@@ -746,155 +790,155 @@ export function App() {
                   : group.cardMeta.ytdFace);
 
               return (
-                <article key={group.id} className="queue-group">
-                  <div className={`group-header ${isCollapsed ? 'collapsed' : ''}`}>
-                    <button
-                      type="button"
-                      className="group-header-toggle"
-                      onClick={() => toggleGroupCollapsed(group.id)}
-                      aria-expanded={!isCollapsed}
-                    >
-                      <div className="group-header-left">
+                <Collapsible
+                  key={group.id}
+                  open={isOpen}
+                  onOpenChange={(open) => setGroupOpen(group.id, open)}
+                >
+                  <Frame>
+                    <FrameHeader className="flex-row items-center justify-between gap-2 px-3.5 py-2.5 sm:px-4">
+                      <CollapsibleTrigger className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left outline-none focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-ring">
                         <ChevronDown
-                          size={16}
-                          className={`group-chevron ${isCollapsed ? 'collapsed' : ''}`}
+                          className={cn(
+                            'size-4 shrink-0 text-muted-foreground transition-transform duration-200',
+                            !isOpen && '-rotate-90',
+                          )}
                         />
                         {group.accent && (
                           <span
-                            className="group-swatch"
-                            style={{ background: group.accent }}
+                            className="size-2.5 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/15"
+                            style={{ backgroundColor: group.accent }}
                             aria-hidden="true"
                           />
                         )}
-                        <div className="group-title-wrap">
-                          <h2 className="group-title">{group.title}</h2>
-                          <span className="group-count">{group.items.length}</span>
-                          {group.subtitle && <span className="group-subtitle">{group.subtitle}</span>}
+                        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                          <h2 className="truncate text-[13px] font-semibold tracking-[-0.01em] text-foreground">
+                            {group.title}
+                          </h2>
+                          <Badge size="sm" variant="secondary" className="font-mono tabular-nums">
+                            {group.items.length}
+                          </Badge>
+                          {group.subtitle && (
+                            <span className="hidden text-xs text-muted-foreground sm:inline">
+                              {group.subtitle}
+                            </span>
+                          )}
                         </div>
+                      </CollapsibleTrigger>
+
+                      <div className="flex shrink-0 items-center gap-2">
+                        {group.cardMeta && ytdForCard !== undefined && (
+                          <Badge
+                            size="sm"
+                            variant="outline"
+                            className="hidden font-mono text-muted-foreground tabular-nums sm:inline-flex"
+                            title="Year-to-date captured credits vs annual fee"
+                          >
+                            YTD {formatCurrency(ytdForCard)} / {formatCurrency(group.cardMeta.annualFee)}{' '}
+                            AF
+                          </Badge>
+                        )}
+                        {groupRemaining > 0 && (
+                          <span className="font-mono text-xs font-medium text-muted-foreground tabular-nums">
+                            {formatCurrency(groupRemaining)} left
+                          </span>
+                        )}
+                        {prefs.groupBy === 'card' && group.cardMeta && (
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  size="icon-xs"
+                                  variant="ghost"
+                                  onClick={() =>
+                                    setCardDrawerState({
+                                      open: true,
+                                      initialView: 'edit',
+                                      editCardId: group.id,
+                                    })
+                                  }
+                                  aria-label={`Edit ${group.title}`}
+                                />
+                              }
+                            >
+                              <Pencil className="size-3" />
+                            </TooltipTrigger>
+                            <TooltipPopup>Edit {group.title}</TooltipPopup>
+                          </Tooltip>
+                        )}
                       </div>
-                    </button>
+                    </FrameHeader>
 
-                    <div className="group-header-right">
-                      {group.cardMeta && ytdForCard !== undefined && (
-                        <span
-                          className="group-roi-pill"
-                          title="Year-to-date captured credits vs annual fee"
-                        >
-                          YTD {formatCurrency(ytdForCard)} / {formatCurrency(group.cardMeta.annualFee)} AF
-                        </span>
-                      )}
-                      {groupRemaining > 0 && (
-                        <span className="group-total">{formatCurrency(groupRemaining)} left</span>
-                      )}
-                      {prefs.groupBy === 'card' && group.cardMeta && (
-                        <button
-                          type="button"
-                          className="group-edit-btn"
-                          onClick={() =>
-                            setCardDrawerState({
-                              open: true,
-                              initialView: 'edit',
-                              editCardId: group.id,
-                            })
-                          }
-                          title={`Edit ${group.title}`}
-                          aria-label={`Edit ${group.title}`}
-                        >
-                          <Pencil size={13} />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {!isCollapsed && (
-                    <div className="credit-list">
-                      {group.items.map((item) => (
-                        <CreditRow
-                          key={item.credit.credit_id}
-                          item={item}
-                          valueMode={prefs.valueMode}
-                          hideCardName={prefs.groupBy === 'card'}
-                          onQuickUse={handleQuickUse}
-                          onOpenDetail={(clicked, initialTab = 'log') =>
-                            setDrawerState({
-                              open: true,
-                              creditId: clicked.credit.credit_id,
-                              initialTab,
-                            })
-                          }
-                        />
-                      ))}
-                    </div>
-                  )}
-                </article>
+                    <CollapsiblePanel>
+                      <FramePanel className="overflow-hidden divide-y divide-border p-0">
+                        {group.items.map((item) => (
+                          <CreditRow
+                            key={item.credit.credit_id}
+                            item={item}
+                            valueMode={prefs.valueMode}
+                            hideCardName={prefs.groupBy === 'card'}
+                            onQuickUse={handleQuickUse}
+                            onOpenDetail={(clicked, initialTab = 'log') =>
+                              setDrawerState({
+                                open: true,
+                                creditId: clicked.credit.credit_id,
+                                initialTab,
+                              })
+                            }
+                          />
+                        ))}
+                      </FramePanel>
+                    </CollapsiblePanel>
+                  </Frame>
+                </Collapsible>
               );
             })
           )}
         </section>
       </main>
 
-      {drawerState.open && activeDrawerItem && (
-        <CreditDrawer
-          key={`${activeDrawerItem.credit.credit_id}:${drawerState.initialTab}:${referenceDate}`}
-          item={activeDrawerItem}
-          initialTab={drawerState.initialTab}
-          cards={snapshot.cards}
-          referenceDate={referenceDate}
-          onClose={() => setDrawerState((s) => ({ ...s, open: false }))}
-          onLogUsage={handleLogUsage}
-          onDeleteLog={handleDeleteLog}
-          onSaveCredit={handleSaveCredit}
-        />
-      )}
+      <CreditDrawer
+        open={drawerState.open && Boolean(activeDrawerItem)}
+        item={activeDrawerItem}
+        initialTab={drawerState.initialTab}
+        cards={snapshot.cards}
+        referenceDate={referenceDate}
+        onOpenChange={(open) => {
+          if (!open) setDrawerState((s) => ({ ...s, open: false }));
+        }}
+        onLogUsage={handleLogUsage}
+        onDeleteLog={handleDeleteLog}
+        onSaveCredit={handleSaveCredit}
+      />
 
-      {cardDrawerState.open && (
-        <CardDrawer
-          key={`${cardDrawerState.initialView}:${cardDrawerState.editCardId ?? 'none'}`}
-          initialView={cardDrawerState.initialView}
-          editCardId={cardDrawerState.editCardId}
-          cards={snapshot.cards}
-          credits={snapshot.credits}
-          catalogDiffs={catalogDiffs}
-          referenceDate={referenceDate}
-          onClose={() => setCardDrawerState((s) => ({ ...s, open: false }))}
-          onSaveCard={handleSaveCard}
-          onAddCardWithCredits={handleAddCardWithCredits}
-          onApplyCatalogDiff={handleApplyCatalogDiff}
-        />
-      )}
+      <CardDrawer
+        open={cardDrawerState.open}
+        initialView={cardDrawerState.initialView}
+        editCardId={cardDrawerState.editCardId}
+        cards={snapshot.cards}
+        credits={snapshot.credits}
+        catalogDiffs={catalogDiffs}
+        referenceDate={referenceDate}
+        onOpenChange={(open) => {
+          if (!open) setCardDrawerState((s) => ({ ...s, open: false }));
+        }}
+        onSaveCard={handleSaveCard}
+        onAddCardWithCredits={handleAddCardWithCredits}
+        onApplyCatalogDiff={handleApplyCatalogDiff}
+      />
 
-      {syncDrawerOpen && (
-        <SyncDrawer
-          syncConfig={syncConfig}
-          isSyncing={isSyncing}
-          onClose={() => setSyncDrawerOpen(false)}
-          onConnect={handleConnectSheet}
-          onDisconnect={handleDisconnectSheet}
-          onSyncNow={async () => {
-            if (syncConfig) await performSync(syncConfig, false);
-          }}
-          onResetDemo={handleResetDemo}
-        />
-      )}
-
-      {toast && (
-        <div className="toast" role="status" aria-live="polite">
-          <span>{toast.message}</span>
-          {toast.undoLogId && (
-            <button
-              type="button"
-              className="toast-undo"
-              onClick={() => {
-                const targetId = toast.undoLogId!;
-                setToast(null);
-                void handleDeleteLog(targetId);
-              }}
-            >
-              Undo
-            </button>
-          )}
-        </div>
-      )}
+      <SyncDrawer
+        open={syncDrawerOpen}
+        syncConfig={syncConfig}
+        isSyncing={isSyncing}
+        onOpenChange={setSyncDrawerOpen}
+        onConnect={handleConnectSheet}
+        onDisconnect={handleDisconnectSheet}
+        onSyncNow={async () => {
+          if (syncConfig) await performSync(syncConfig, false);
+        }}
+        onResetDemo={handleResetDemo}
+      />
     </div>
   );
 }

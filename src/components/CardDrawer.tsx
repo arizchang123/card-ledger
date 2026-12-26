@@ -2,6 +2,7 @@ import { type FormEvent, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Check,
+  ChevronRight,
   CreditCard,
   ExternalLink,
   Pencil,
@@ -10,6 +11,35 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Drawer,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerPanel,
+  DrawerPopup,
+  DrawerTitle,
+} from '@/components/ui/drawer';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty';
+import { Frame, FrameFooter, FrameHeader, FramePanel } from '@/components/ui/frame';
+import { Input } from '@/components/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
+import { Label } from '@/components/ui/label';
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tabs, TabsList, TabsTab } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
+import { useIsMobile } from '@/hooks/use-media-query';
+import { cn } from '@/lib/utils';
 import type {
   Card,
   CardCatalogDiff,
@@ -34,13 +64,14 @@ import { formatCurrency, parseIsoDate } from '../lib/periods';
 export type CardDrawerTab = 'wallet' | 'catalog' | 'custom' | 'edit' | 'updates';
 
 interface CardDrawerProps {
+  open: boolean;
   initialView: CardDrawerTab;
   editCardId: string | null;
   cards: Card[];
   credits: Credit[];
   catalogDiffs: CardCatalogDiff[];
   referenceDate: string;
-  onClose: () => void;
+  onOpenChange: (open: boolean) => void;
   onSaveCard: (card: Card, isNew: boolean) => Promise<void>;
   onAddCardWithCredits: (card: Card, credits: Credit[]) => Promise<void>;
   onApplyCatalogDiff: (
@@ -70,12 +101,78 @@ const FREQ_SHORT: Record<string, string> = {
   multi_year: '/multi-yr',
 };
 
+const CARD_STATUS_OPTIONS: { value: CardStatus; label: string }[] = [
+  { value: 'active', label: 'Active' },
+  { value: 'closed', label: 'Closed' },
+  { value: 'downgraded', label: 'Downgraded' },
+];
+
 interface TemplateCreditSelection {
   selected: boolean;
   trackingMode: TrackingMode;
 }
 
 export function CardDrawer({
+  open,
+  initialView,
+  editCardId,
+  cards,
+  credits,
+  catalogDiffs,
+  referenceDate,
+  onOpenChange,
+  onSaveCard,
+  onAddCardWithCredits,
+  onApplyCatalogDiff,
+}: CardDrawerProps) {
+  const isMobile = useIsMobile();
+
+  return (
+    <Drawer
+      open={open}
+      onOpenChange={onOpenChange}
+      position={isMobile ? 'bottom' : 'right'}
+    >
+      <DrawerPopup
+        variant={isMobile ? 'default' : 'inset'}
+        showBar={isMobile}
+        showCloseButton={!isMobile}
+        className={cn(
+          isMobile ? '[--drawer-height:min(92dvh,800px)]' : 'sm:max-w-xl',
+        )}
+      >
+        <CardDrawerContent
+          key={`${initialView}:${editCardId ?? 'none'}:${open ? 'open' : 'closed'}`}
+          initialView={initialView}
+          editCardId={editCardId}
+          cards={cards}
+          credits={credits}
+          catalogDiffs={catalogDiffs}
+          referenceDate={referenceDate}
+          onClose={() => onOpenChange(false)}
+          onSaveCard={onSaveCard}
+          onAddCardWithCredits={onAddCardWithCredits}
+          onApplyCatalogDiff={onApplyCatalogDiff}
+        />
+      </DrawerPopup>
+    </Drawer>
+  );
+}
+
+interface CardDrawerContentProps {
+  initialView: CardDrawerTab;
+  editCardId: string | null;
+  cards: Card[];
+  credits: Credit[];
+  catalogDiffs: CardCatalogDiff[];
+  referenceDate: string;
+  onClose: () => void;
+  onSaveCard: CardDrawerProps['onSaveCard'];
+  onAddCardWithCredits: CardDrawerProps['onAddCardWithCredits'];
+  onApplyCatalogDiff: CardDrawerProps['onApplyCatalogDiff'];
+}
+
+function CardDrawerContent({
   initialView,
   editCardId,
   cards,
@@ -86,7 +183,7 @@ export function CardDrawer({
   onSaveCard,
   onAddCardWithCredits,
   onApplyCatalogDiff,
-}: CardDrawerProps) {
+}: CardDrawerContentProps) {
   const initialEditCard = useMemo(
     () => (editCardId ? cards.find((c) => c.card_id === editCardId) ?? null : null),
     [cards, editCardId],
@@ -359,314 +456,352 @@ export function CardDrawer({
     view === 'custom' || view === 'edit' || (view === 'catalog' && selectedTemplate !== null);
 
   return (
-    <div
-      className="drawer-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Manage cards"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="drawer-panel drawer-panel-wide">
-        <div className="drawer-header">
-          <div>
-            <h2 className="drawer-title">
-              {view === 'edit' && editingCard
-                ? `Edit ${editingCard.short_name}`
-                : selectedTemplate
-                  ? `Add ${selectedTemplate.name}`
-                  : 'Cards & Catalog'}
-            </h2>
-            <p className="drawer-subtitle">
-              {view === 'edit'
-                ? 'Updates your Cards tab in Google Sheets (or local demo store)'
-                : selectedTemplate
-                  ? `${selectedTemplate.issuer} · Verified ${selectedTemplate.last_verified}`
-                  : `${activeCards.length} active ${activeCards.length === 1 ? 'card' : 'cards'} · ${formatCurrency(totalActiveAf)}/yr total annual fees`}
-            </p>
-          </div>
-          <button
-            type="button"
-            className="btn btn-icon btn-ghost"
-            onClick={onClose}
-            aria-label="Close cards drawer"
-          >
-            <X size={18} />
-          </button>
-        </div>
+    <>
+      <DrawerHeader className="gap-1.5 pb-3">
+        <DrawerTitle className="pr-8 text-base font-semibold tracking-[-0.015em]">
+          {view === 'edit' && editingCard
+            ? `Edit ${editingCard.short_name}`
+            : selectedTemplate
+              ? `Add ${selectedTemplate.name}`
+              : 'Cards & Catalog'}
+        </DrawerTitle>
+        <DrawerDescription className="text-xs">
+          {view === 'edit'
+            ? 'Updates your Cards tab in Google Sheets (or local demo store)'
+            : selectedTemplate
+              ? `${selectedTemplate.issuer} · Verified ${selectedTemplate.last_verified}`
+              : `${activeCards.length} active ${activeCards.length === 1 ? 'card' : 'cards'} · ${formatCurrency(totalActiveAf)}/yr total annual fees`}
+        </DrawerDescription>
 
         {view !== 'edit' && !selectedTemplate && (
-          <div className="drawer-tabs" role="tablist">
-            <button
-              id="tab-cards-wallet"
-              type="button"
-              role="tab"
-              aria-selected={view === 'wallet'}
-              className={`drawer-tab ${view === 'wallet' ? 'active' : ''}`}
-              onClick={() => setView('wallet')}
-            >
-              My Cards ({cards.length})
-            </button>
-            <button
-              id="tab-cards-catalog"
-              type="button"
-              role="tab"
-              aria-selected={view === 'catalog'}
-              className={`drawer-tab ${view === 'catalog' ? 'active' : ''}`}
-              onClick={() => setView('catalog')}
-            >
-              Add from Catalog ({CARD_CATALOG.cards.length})
-            </button>
-            <button
-              id="tab-cards-custom"
-              type="button"
-              role="tab"
-              aria-selected={view === 'custom'}
-              className={`drawer-tab ${view === 'custom' ? 'active' : ''}`}
-              onClick={() => {
-                loadFormForCustom();
-                setView('custom');
+          <div className="pt-2">
+            <Tabs
+              value={view}
+              onValueChange={(next) => {
+                const nextTab = next as CardDrawerTab;
+                if (nextTab === 'custom') loadFormForCustom();
+                setView(nextTab);
               }}
+              className="w-full"
             >
-              Custom Card
-            </button>
-            {catalogDiffs.length > 0 && (
-              <button
-                id="tab-cards-updates"
-                type="button"
-                role="tab"
-                aria-selected={view === 'updates'}
-                className={`drawer-tab ${view === 'updates' ? 'active' : ''}`}
-                onClick={() => setView('updates')}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
-              >
-                <span className="update-dot" aria-hidden="true" />
-                <span>Updates ({catalogDiffs.length})</span>
-              </button>
+              <TabsList className="w-full" size="sm">
+                <TabsTab id="tab-cards-wallet" value="wallet">
+                  My Cards ({cards.length})
+                </TabsTab>
+                <TabsTab id="tab-cards-catalog" value="catalog">
+                  Catalog ({CARD_CATALOG.cards.length})
+                </TabsTab>
+                <TabsTab id="tab-cards-custom" value="custom">
+                  Custom
+                </TabsTab>
+                {catalogDiffs.length > 0 && (
+                  <TabsTab id="tab-cards-updates" value="updates">
+                    <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" />
+                    <span>Updates ({catalogDiffs.length})</span>
+                  </TabsTab>
+                )}
+              </TabsList>
+            </Tabs>
+          </div>
+        )}
+      </DrawerHeader>
+
+      <DrawerPanel className="space-y-5">
+        {view === 'updates' && (
+          <div className="space-y-4">
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Comparing your active cards against the verified{' '}
+              <strong className="font-mono font-medium text-foreground">
+                {CARD_CATALOG.lastAudited}
+              </strong>{' '}
+              catalog. Applying updates refreshes issuer fees and credit schedules while keeping
+              your personal valuations and tracking modes intact.
+            </p>
+            {catalogDiffs.length === 0 ? (
+              <Frame>
+                <FramePanel className="p-0">
+                  <Empty className="py-10">
+                    <EmptyHeader>
+                      <EmptyTitle className="text-sm font-semibold">
+                        All cards are up to date
+                      </EmptyTitle>
+                      <EmptyDescription>
+                        Your active cards match the latest verified catalog terms.
+                      </EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
+                </FramePanel>
+              </Frame>
+            ) : (
+              catalogDiffs.map((diff) => (
+                <DiffCardPanel
+                  key={`${diff.card.card_id}:${diff.totalChanges}`}
+                  diff={diff}
+                  allCredits={credits}
+                  onApply={onApplyCatalogDiff}
+                />
+              ))
             )}
           </div>
         )}
 
-        <div className="drawer-body">
-          {view === 'updates' && (
-            <div className="form-section">
-              <span className="field-hint" style={{ lineHeight: 1.5 }}>
-                Comparing your active cards against the verified{' '}
-                <strong className="mono">{CARD_CATALOG.lastAudited}</strong> catalog. Applying
-                updates refreshes issuer fees and credit schedules while keeping your personal
-                valuations and tracking modes intact.
+        {view === 'wallet' && (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-muted-foreground">
+                Add cards from our verified 2026 catalog or enter any card manually.
               </span>
-              {catalogDiffs.length === 0 ? (
-                <div className="empty-state" style={{ padding: '24px 16px' }}>
-                  <h3>All cards are up to date</h3>
-                  <p>Your active cards match the latest verified catalog terms.</p>
-                </div>
-              ) : (
-                catalogDiffs.map((diff) => (
-                  <DiffCardPanel
-                    key={`${diff.card.card_id}:${diff.totalChanges}`}
-                    diff={diff}
-                    allCredits={credits}
-                    onApply={onApplyCatalogDiff}
-                  />
-                ))
-              )}
+              <Button
+                id="btn-wallet-add-card"
+                size="sm"
+                onClick={() => setView('catalog')}
+              >
+                <Plus className="size-3.5" />
+                <span>Add Card</span>
+              </Button>
             </div>
-          )}
 
-          {view === 'wallet' && (
-            <>
-              <div className="wallet-toolbar">
-                <span className="field-hint">
-                  Add cards from our verified 2026 catalog or enter any card manually.
-                </span>
-                <button
-                  id="btn-wallet-add-card"
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => setView('catalog')}
-                >
-                  <Plus size={14} />
-                  <span>Add Card</span>
-                </button>
-              </div>
-
-              {cards.length === 0 ? (
-                <div className="empty-state" style={{ padding: '28px 16px' }}>
-                  <CreditCard size={24} style={{ color: 'var(--ink-muted)' }} />
-                  <h3>No cards in your ledger yet</h3>
-                  <p>Pick your cards from the verified 2026 catalog to pre-fill annual fees and perks.</p>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => setView('catalog')}
-                  >
-                    <Plus size={14} />
-                    <span>Browse Card Catalog</span>
-                  </button>
-                </div>
-              ) : (
-                <>
-                  {activeCards.length > 0 && (
-                    <div className="form-section">
-                      <h3 className="form-section-title">Active Cards ({activeCards.length})</h3>
-                      <div className="card-list">
+            {cards.length === 0 ? (
+              <Frame>
+                <FramePanel className="p-0">
+                  <Empty className="py-10">
+                    <EmptyHeader>
+                      <EmptyMedia variant="icon">
+                        <CreditCard />
+                      </EmptyMedia>
+                      <EmptyTitle className="text-sm font-semibold">
+                        No cards in your ledger yet
+                      </EmptyTitle>
+                      <EmptyDescription>
+                        Pick your cards from the verified 2026 catalog to pre-fill annual fees and
+                        perks.
+                      </EmptyDescription>
+                    </EmptyHeader>
+                    <EmptyContent>
+                      <Button size="sm" onClick={() => setView('catalog')}>
+                        <Plus className="size-3.5" />
+                        <span>Browse Card Catalog</span>
+                      </Button>
+                    </EmptyContent>
+                  </Empty>
+                </FramePanel>
+              </Frame>
+            ) : (
+              <div className="space-y-5">
+                {activeCards.length > 0 && (
+                  <div className="space-y-2">
+                    <h3 className="text-[11px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">
+                      Active Cards ({activeCards.length})
+                    </h3>
+                    <Frame>
+                      <FramePanel className="overflow-hidden divide-y divide-border p-0">
                         {activeCards.map((card) => {
                           const count = creditCountByCard.get(card.card_id) ?? 0;
                           const matched = matchCardToCatalog(card);
                           const cardDiff = diffByCardId.get(card.card_id);
                           return (
-                            <div key={card.card_id} className="wallet-card-row">
+                            <div
+                              key={card.card_id}
+                              className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/35"
+                            >
                               <span
-                                className="card-accent-bar"
-                                style={{ background: card.accent || 'var(--ink-muted)' }}
+                                className="h-10 w-1 shrink-0 rounded-full"
+                                style={{
+                                  backgroundColor: card.accent || 'var(--muted-foreground)',
+                                }}
                                 aria-hidden="true"
                               />
-                              <div className="wallet-card-info">
-                                <div className="wallet-card-title-row">
-                                  <span className="wallet-card-name">{card.name}</span>
-                                  {card.owner && <span className="tag tag-enroll">{card.owner}</span>}
+                              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="truncate text-sm font-medium text-foreground">
+                                    {card.name}
+                                  </span>
+                                  {card.owner && (
+                                    <Badge size="sm" variant="outline" className="text-muted-foreground">
+                                      {card.owner}
+                                    </Badge>
+                                  )}
                                   {cardDiff && (
-                                    <button
-                                      type="button"
-                                      className="tag-update-pill"
-                                      onClick={() => setView('updates')}
+                                    <Badge
+                                      size="sm"
+                                      variant="warning"
+                                      render={
+                                        <button
+                                          type="button"
+                                          onClick={() => setView('updates')}
+                                        />
+                                      }
                                     >
                                       {cardDiff.totalChanges}{' '}
                                       {cardDiff.totalChanges === 1 ? 'update' : 'updates'}
-                                    </button>
+                                    </Badge>
                                   )}
                                 </div>
-                                <div className="wallet-card-meta">
+                                <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
                                   <span>{card.issuer}</span>
-                                  <span className="meta-sep">·</span>
-                                  <span className="mono">{formatCurrency(card.annual_fee)}/yr</span>
-                                  <span className="meta-sep">·</span>
+                                  <span className="opacity-45">·</span>
+                                  <span className="font-mono tabular-nums">
+                                    {formatCurrency(card.annual_fee)}/yr
+                                  </span>
+                                  <span className="opacity-45">·</span>
                                   <span>
                                     {count} {count === 1 ? 'credit' : 'credits'}
                                   </span>
                                   {card.open_date && (
                                     <>
-                                      <span className="meta-sep">·</span>
-                                      <span className="mono">Opened {card.open_date}</span>
+                                      <span className="opacity-45">·</span>
+                                      <span className="font-mono tabular-nums">
+                                        Opened {card.open_date}
+                                      </span>
                                     </>
                                   )}
                                 </div>
                                 {matched && (
-                                  <div className="wallet-card-sub">
-                                    Verified <span className="mono">{matched.last_verified}</span>
+                                  <div className="text-[11px] text-muted-foreground/80">
+                                    Verified{' '}
+                                    <span className="font-mono">{matched.last_verified}</span>
                                   </div>
                                 )}
                               </div>
-                              <div className="wallet-card-actions">
-                                <button
-                                  type="button"
-                                  className="btn btn-icon btn-ghost"
-                                  onClick={() => loadFormForEdit(card)}
-                                  title={`Edit ${card.short_name}`}
-                                  aria-label={`Edit ${card.name}`}
-                                >
-                                  <Pencil size={14} />
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {inactiveCards.length > 0 && (
-                    <div className="form-section">
-                      <h3 className="form-section-title">
-                        Closed / Downgraded ({inactiveCards.length})
-                      </h3>
-                      <div className="card-list">
-                        {inactiveCards.map((card) => (
-                          <div key={card.card_id} className="wallet-card-row is-inactive">
-                            <span
-                              className="card-accent-bar"
-                              style={{ background: card.accent || 'var(--ink-muted)' }}
-                              aria-hidden="true"
-                            />
-                            <div className="wallet-card-info">
-                              <div className="wallet-card-title-row">
-                                <span className="wallet-card-name">{card.name}</span>
-                                <span className="tag tag-enroll">{card.status}</span>
-                              </div>
-                              <div className="wallet-card-meta">
-                                <span>{card.issuer}</span>
-                                <span className="meta-sep">·</span>
-                                <span className="mono">{formatCurrency(card.annual_fee)}/yr</span>
-                              </div>
-                            </div>
-                            <div className="wallet-card-actions">
-                              <button
-                                type="button"
-                                className="btn btn-icon btn-ghost"
+                              <Button
+                                size="icon-sm"
+                                variant="ghost"
                                 onClick={() => loadFormForEdit(card)}
                                 title={`Edit ${card.short_name}`}
                                 aria-label={`Edit ${card.name}`}
                               >
-                                <Pencil size={14} />
-                              </button>
+                                <Pencil className="size-3.5" />
+                              </Button>
                             </div>
+                          );
+                        })}
+                      </FramePanel>
+                    </Frame>
+                  </div>
+                )}
+
+                {inactiveCards.length > 0 && (
+                  <div className="space-y-2">
+                    <h3 className="text-[11px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">
+                      Closed / Downgraded ({inactiveCards.length})
+                    </h3>
+                    <Frame>
+                      <FramePanel className="overflow-hidden divide-y divide-border p-0">
+                        {inactiveCards.map((card) => (
+                          <div
+                            key={card.card_id}
+                            className="flex items-center gap-3 px-4 py-3 opacity-65 transition-opacity hover:opacity-100"
+                          >
+                            <span
+                              className="h-8 w-1 shrink-0 rounded-full"
+                              style={{ backgroundColor: card.accent || 'var(--muted-foreground)' }}
+                              aria-hidden="true"
+                            />
+                            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                              <div className="flex items-center gap-1.5">
+                                <span className="truncate text-sm font-medium text-foreground">
+                                  {card.name}
+                                </span>
+                                <Badge size="sm" variant="secondary">
+                                  {card.status}
+                                </Badge>
+                              </div>
+                              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                <span>{card.issuer}</span>
+                                <span className="opacity-45">·</span>
+                                <span className="font-mono tabular-nums">
+                                  {formatCurrency(card.annual_fee)}/yr
+                                </span>
+                              </div>
+                            </div>
+                            <Button
+                              size="icon-sm"
+                              variant="ghost"
+                              onClick={() => loadFormForEdit(card)}
+                              title={`Edit ${card.short_name}`}
+                              aria-label={`Edit ${card.name}`}
+                            >
+                              <Pencil className="size-3.5" />
+                            </Button>
                           </div>
                         ))}
-                      </div>
-                    </div>
-                  )}
-                </>
-              )}
-            </>
-          )}
-
-          {view === 'catalog' && !selectedTemplate && (
-            <>
-              <div className="catalog-meta-bar">
-                <span className="field-hint">
-                  Verified against official issuer pages on{' '}
-                  <strong className="mono">{CARD_CATALOG.lastAudited}</strong>.
-                </span>
+                      </FramePanel>
+                    </Frame>
+                  </div>
+                )}
               </div>
+            )}
+          </>
+        )}
 
-              <div className="search-wrap catalog-search-wrap">
-                <Search size={14} className="search-icon" aria-hidden="true" />
-                <input
-                  id="input-catalog-search"
-                  type="text"
-                  className="search-input"
-                  placeholder="Search cards by name, issuer, or perk (e.g., Resy, CSR, United)…"
-                  value={catalogSearch}
-                  onChange={(e) => setCatalogSearch(e.target.value)}
-                />
-                {catalogSearch && (
-                  <button
-                    type="button"
-                    className="search-clear"
+        {view === 'catalog' && !selectedTemplate && (
+          <div className="space-y-3.5">
+            <p className="text-xs text-muted-foreground">
+              Verified against official issuer pages on{' '}
+              <strong className="font-mono font-medium text-foreground">
+                {CARD_CATALOG.lastAudited}
+              </strong>
+              .
+            </p>
+
+            <InputGroup>
+              <InputGroupAddon align="inline-start">
+                <Search className="size-3.5 text-muted-foreground" aria-hidden="true" />
+              </InputGroupAddon>
+              <InputGroupInput
+                id="input-catalog-search"
+                size="sm"
+                type="text"
+                placeholder="Search cards by name, issuer, or perk (e.g., Resy, CSR, United)…"
+                value={catalogSearch}
+                onChange={(e) => setCatalogSearch(e.target.value)}
+              />
+              {catalogSearch && (
+                <InputGroupAddon align="inline-end">
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
                     onClick={() => setCatalogSearch('')}
                     aria-label="Clear catalog search"
                   >
-                    <X size={13} />
-                  </button>
-                )}
-              </div>
+                    <X className="size-3" />
+                  </Button>
+                </InputGroupAddon>
+              )}
+            </InputGroup>
 
-              <div className="issuer-pill-row" role="group" aria-label="Filter catalog by issuer">
-                <button
-                  type="button"
-                  className={`toggle-chip ${issuerFilter === 'all' ? 'active' : ''}`}
-                  onClick={() => setIssuerFilter('all')}
-                >
-                  All ({CARD_CATALOG.cards.length})
-                </button>
-                {CATALOG_ISSUERS.map((iss) => (
+            <div
+              className="flex flex-wrap items-center gap-1.5"
+              role="group"
+              aria-label="Filter catalog by issuer"
+            >
+              <button
+                type="button"
+                aria-pressed={issuerFilter === 'all'}
+                onClick={() => setIssuerFilter('all')}
+                className={cn(
+                  'inline-flex h-7 cursor-pointer items-center rounded-md border px-2.5 text-xs font-medium transition-colors',
+                  issuerFilter === 'all'
+                    ? 'border-primary/20 bg-primary text-primary-foreground'
+                    : 'border-input bg-background text-muted-foreground hover:bg-accent/60 hover:text-foreground dark:bg-input/32',
+                )}
+              >
+                All ({CARD_CATALOG.cards.length})
+              </button>
+              {CATALOG_ISSUERS.map((iss) => {
+                const isActive = issuerFilter === iss;
+                return (
                   <button
                     key={iss}
                     type="button"
-                    className={`toggle-chip ${issuerFilter === iss ? 'active' : ''}`}
+                    aria-pressed={isActive}
                     onClick={() => setIssuerFilter(iss)}
+                    className={cn(
+                      'inline-flex h-7 cursor-pointer items-center rounded-md border px-2.5 text-xs font-medium transition-colors',
+                      isActive
+                        ? 'border-primary/20 bg-primary text-primary-foreground'
+                        : 'border-input bg-background text-muted-foreground hover:bg-accent/60 hover:text-foreground dark:bg-input/32',
+                    )}
                   >
                     {iss === 'American Express'
                       ? 'Amex'
@@ -674,28 +809,40 @@ export function CardDrawer({
                         ? 'BofA'
                         : iss}
                   </button>
-                ))}
-              </div>
+                );
+              })}
+            </div>
 
-              {filteredCatalog.length === 0 ? (
-                <div className="empty-state" style={{ padding: '24px 16px' }}>
-                  <h3>No catalog matches</h3>
-                  <p>Can&apos;t find your card? You can add any card manually to track it in your wallet.</p>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => {
-                      loadFormForCustom();
-                      setName(catalogSearch.trim());
-                      setView('custom');
-                    }}
-                  >
-                    <Plus size={14} />
-                    <span>Add Custom Card</span>
-                  </button>
-                </div>
-              ) : (
-                <div className="card-list">
+            {filteredCatalog.length === 0 ? (
+              <Frame>
+                <FramePanel className="p-0">
+                  <Empty className="py-10">
+                    <EmptyHeader>
+                      <EmptyTitle className="text-sm font-semibold">No catalog matches</EmptyTitle>
+                      <EmptyDescription>
+                        Can&apos;t find your card? You can add any card manually to track it in your
+                        wallet.
+                      </EmptyDescription>
+                    </EmptyHeader>
+                    <EmptyContent>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          loadFormForCustom();
+                          setName(catalogSearch.trim());
+                          setView('custom');
+                        }}
+                      >
+                        <Plus className="size-3.5" />
+                        <span>Add Custom Card</span>
+                      </Button>
+                    </EmptyContent>
+                  </Empty>
+                </FramePanel>
+              </Frame>
+            ) : (
+              <Frame>
+                <FramePanel className="overflow-hidden divide-y divide-border p-0">
                   {filteredCatalog.map((tpl) => {
                     const annualVal = getCatalogCardAnnualizedCredits(tpl);
                     const activePerkCount = tpl.credits.filter(
@@ -707,297 +854,322 @@ export function CardDrawer({
                       <button
                         key={tpl.catalog_id}
                         type="button"
-                        className="catalog-card-item"
                         data-catalog-id={tpl.catalog_id}
                         onClick={() => selectCatalogTemplate(tpl)}
+                        className="group flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:bg-muted/50 focus-visible:outline-none"
                       >
                         <span
-                          className="card-accent-bar"
-                          style={{ background: tpl.accent }}
+                          className="h-9 w-1 shrink-0 rounded-full"
+                          style={{ backgroundColor: tpl.accent }}
                           aria-hidden="true"
                         />
-                        <div className="wallet-card-info">
-                          <div className="wallet-card-title-row">
-                            <span className="wallet-card-name">{tpl.name}</span>
+                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="truncate text-sm font-medium text-foreground">
+                              {tpl.name}
+                            </span>
                             {alreadyOwned && (
-                              <span className="tag tag-owned">
-                                <Check size={10} />
+                              <Badge size="sm" variant="success">
+                                <Check className="size-2.5" />
                                 <span>In Wallet</span>
-                              </span>
+                              </Badge>
                             )}
                           </div>
-                          <div className="wallet-card-meta">
+                          <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
                             <span>{tpl.issuer}</span>
-                            <span className="meta-sep">·</span>
-                            <span className="mono">{formatCurrency(tpl.annual_fee)} AF</span>
+                            <span className="opacity-45">·</span>
+                            <span className="font-mono tabular-nums">
+                              {formatCurrency(tpl.annual_fee)} AF
+                            </span>
                             {activePerkCount > 0 ? (
                               <>
-                                <span className="meta-sep">·</span>
+                                <span className="opacity-45">·</span>
                                 <span>
                                   {activePerkCount} {activePerkCount === 1 ? 'perk' : 'perks'} (
-                                  <span className="mono">{formatCurrency(annualVal)}/yr</span>)
+                                  <span className="font-mono tabular-nums">
+                                    {formatCurrency(annualVal)}/yr
+                                  </span>
+                                  )
                                 </span>
                               </>
                             ) : (
                               <>
-                                <span className="meta-sep">·</span>
+                                <span className="opacity-45">·</span>
                                 <span>No statement credits</span>
                               </>
                             )}
                           </div>
                         </div>
-                        <span className="catalog-select-cta">Select</span>
+                        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground">
+                          <span>Select</span>
+                          <ChevronRight className="size-3.5" />
+                        </span>
                       </button>
                     );
                   })}
-                </div>
-              )}
-            </>
-          )}
+                </FramePanel>
+              </Frame>
+            )}
+          </div>
+        )}
 
-          {isFormView && (
-            <form id="card-editor-form" className="form-section" onSubmit={handleCardFormSubmit}>
-              {selectedTemplate && (
-                <div className="form-back-row">
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    style={{ padding: '4px 8px' }}
-                    onClick={() => setSelectedTemplate(null)}
-                  >
-                    <ArrowLeft size={14} />
-                    <span>Back to Catalog</span>
-                  </button>
+        {isFormView && (
+          <form id="card-editor-form" className="space-y-4" onSubmit={handleCardFormSubmit}>
+            {selectedTemplate && (
+              <div className="flex items-center justify-between gap-2">
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => setSelectedTemplate(null)}
+                >
+                  <ArrowLeft className="size-3.5" />
+                  <span>Back to Catalog</span>
+                </Button>
+                <a
+                  href={selectedTemplate.source_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  <span>Official terms</span>
+                  <ExternalLink className="size-3" />
+                </a>
+              </div>
+            )}
+
+            {view === 'edit' && editingCard && (
+              <div className="flex items-center justify-between gap-2">
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => {
+                    setEditingCard(null);
+                    setView('wallet');
+                  }}
+                >
+                  <ArrowLeft className="size-3.5" />
+                  <span>Back to My Cards</span>
+                </Button>
+                {editingCatalogMatch && (
                   <a
-                    href={selectedTemplate.source_url}
+                    href={editingCatalogMatch.source_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="source-link"
+                    className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
                   >
-                    <span>Official terms</span>
-                    <ExternalLink size={12} />
+                    <span>Verified {editingCatalogMatch.last_verified}</span>
+                    <ExternalLink className="size-3" />
                   </a>
-                </div>
-              )}
-
-              {view === 'edit' && editingCard && (
-                <div className="form-back-row">
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    style={{ padding: '4px 8px' }}
-                    onClick={() => {
-                      setEditingCard(null);
-                      setView('wallet');
-                    }}
-                  >
-                    <ArrowLeft size={14} />
-                    <span>Back to My Cards</span>
-                  </button>
-                  {editingCatalogMatch && (
-                    <a
-                      href={editingCatalogMatch.source_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="source-link"
-                    >
-                      <span>Verified {editingCatalogMatch.last_verified}</span>
-                      <ExternalLink size={12} />
-                    </a>
-                  )}
-                </div>
-              )}
-
-              <div className="field-grid-2">
-                <div className="field">
-                  <label htmlFor="card-name">Card Name</label>
-                  <input
-                    id="card-name"
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g., Platinum Card"
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="card-short-name">Short Label</label>
-                  <input
-                    id="card-short-name"
-                    type="text"
-                    required
-                    value={shortName}
-                    onChange={(e) => setShortName(e.target.value)}
-                    placeholder="e.g., Amex Plat"
-                  />
-                </div>
-              </div>
-
-              <div className="field-grid-2">
-                <div className="field">
-                  <label htmlFor="card-issuer">Issuer</label>
-                  <input
-                    id="card-issuer"
-                    type="text"
-                    required
-                    value={issuer}
-                    onChange={(e) => setIssuer(e.target.value)}
-                    placeholder="American Express, Chase…"
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="card-owner">Owner / Player</label>
-                  <input
-                    id="card-owner"
-                    type="text"
-                    value={owner}
-                    onChange={(e) => setOwner(e.target.value)}
-                    placeholder="P1, P2…"
-                  />
-                </div>
-              </div>
-
-              <div className="field-grid-2">
-                <div className="field">
-                  <label htmlFor="card-annual-fee">Annual Fee ($)</label>
-                  <input
-                    id="card-annual-fee"
-                    type="number"
-                    min="0"
-                    step="1"
-                    required
-                    className="mono"
-                    value={annualFee}
-                    onChange={(e) => setAnnualFee(e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="card-open-date">Open Date (for anniversary resets)</label>
-                  <input
-                    id="card-open-date"
-                    type="date"
-                    className="mono"
-                    value={openDate}
-                    onChange={(e) => handleOpenDateChange(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="field-grid-2">
-                <div className="field">
-                  <label htmlFor="card-af-month">AF Due Month (1–12)</label>
-                  <input
-                    id="card-af-month"
-                    type="number"
-                    min="1"
-                    max="12"
-                    className="mono"
-                    value={afDueMonth}
-                    onChange={(e) => {
-                      setAfMonthTouched(true);
-                      setAfDueMonth(e.target.value);
-                    }}
-                    placeholder="e.g., 3"
-                  />
-                </div>
-                {(view === 'edit' || view === 'custom') && (
-                  <div className="field">
-                    <label htmlFor="card-status">Status</label>
-                    <select
-                      id="card-status"
-                      value={status}
-                      onChange={(e) => setStatus(e.target.value as CardStatus)}
-                    >
-                      <option value="active">Active</option>
-                      <option value="closed">Closed</option>
-                      <option value="downgraded">Downgraded</option>
-                    </select>
-                  </div>
                 )}
               </div>
+            )}
 
-              {view === 'edit' && status !== 'active' && (
-                <p className="field-hint" style={{ margin: 0 }}>
-                  Closed and downgraded cards are hidden from the active queue while preserving your
-                  historical usage logs.
-                </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="card-name">Card Name</Label>
+                <Input
+                  id="card-name"
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g., Platinum Card"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="card-short-name">Short Label</Label>
+                <Input
+                  id="card-short-name"
+                  type="text"
+                  required
+                  value={shortName}
+                  onChange={(e) => setShortName(e.target.value)}
+                  placeholder="e.g., Amex Plat"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="card-issuer">Issuer</Label>
+                <Input
+                  id="card-issuer"
+                  type="text"
+                  required
+                  value={issuer}
+                  onChange={(e) => setIssuer(e.target.value)}
+                  placeholder="American Express, Chase…"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="card-owner">Owner / Player</Label>
+                <Input
+                  id="card-owner"
+                  type="text"
+                  value={owner}
+                  onChange={(e) => setOwner(e.target.value)}
+                  placeholder="P1, P2…"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="card-annual-fee">Annual Fee ($)</Label>
+                <Input
+                  id="card-annual-fee"
+                  type="number"
+                  min="0"
+                  step="1"
+                  required
+                  className="font-mono"
+                  value={annualFee}
+                  onChange={(e) => setAnnualFee(e.target.value)}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="card-open-date">Open Date (anniversary resets)</Label>
+                <Input
+                  id="card-open-date"
+                  type="date"
+                  className="font-mono"
+                  value={openDate}
+                  onChange={(e) => handleOpenDateChange(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="card-af-month">AF Due Month (1–12)</Label>
+                <Input
+                  id="card-af-month"
+                  type="number"
+                  min="1"
+                  max="12"
+                  className="font-mono"
+                  value={afDueMonth}
+                  onChange={(e) => {
+                    setAfMonthTouched(true);
+                    setAfDueMonth(e.target.value);
+                  }}
+                  placeholder="e.g., 3"
+                />
+              </div>
+              {(view === 'edit' || view === 'custom') && (
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="card-status">Status</Label>
+                  <Select
+                    items={CARD_STATUS_OPTIONS}
+                    value={status}
+                    onValueChange={(v) => {
+                      if (v) setStatus(v as CardStatus);
+                    }}
+                  >
+                    <SelectTrigger id="card-status" className="min-w-0">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectPopup alignItemWithTrigger={false}>
+                      {CARD_STATUS_OPTIONS.map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectPopup>
+                  </Select>
+                </div>
               )}
+            </div>
 
-              <div className="field">
-                <label>Card Accent Color</label>
-                <div className="swatch-row">
-                  {ACCENT_PRESETS.map((hex) => (
+            {view === 'edit' && status !== 'active' && (
+              <p className="text-xs text-muted-foreground">
+                Closed and downgraded cards are hidden from the active queue while preserving your
+                historical usage logs.
+              </p>
+            )}
+
+            <div className="flex flex-col gap-2">
+              <Label>Card Accent Color</Label>
+              <div className="flex flex-wrap items-center gap-2">
+                {ACCENT_PRESETS.map((hex) => {
+                  const selected = accent.toLowerCase() === hex.toLowerCase();
+                  return (
                     <button
                       key={hex}
                       type="button"
-                      className={`swatch-btn ${accent.toLowerCase() === hex.toLowerCase() ? 'active' : ''}`}
-                      style={{ background: hex }}
+                      className={cn(
+                        'size-6 cursor-pointer rounded-full border border-black/15 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:border-white/20',
+                        selected && 'ring-2 ring-foreground ring-offset-2 ring-offset-popover',
+                      )}
+                      style={{ backgroundColor: hex }}
                       onClick={() => setAccent(hex)}
                       aria-label={`Select color ${hex}`}
                     />
-                  ))}
-                  <input
-                    type="color"
-                    className="swatch-picker"
-                    value={/^#[0-9a-f]{6}$/i.test(accent) ? accent : '#3F4B5B'}
-                    onChange={(e) => setAccent(e.target.value)}
-                    title="Pick custom color"
-                    aria-label="Pick custom accent color"
-                  />
-                </div>
-              </div>
-
-              <div className="field">
-                <label htmlFor="card-notes">Notes (optional)</label>
-                <textarea
-                  id="card-notes"
-                  rows={2}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Retention offer notes, downgrade path, renewal reminders…"
+                  );
+                })}
+                <input
+                  type="color"
+                  className="size-6 cursor-pointer overflow-hidden rounded-full border border-input bg-transparent p-0"
+                  value={/^#[0-9a-f]{6}$/i.test(accent) ? accent : '#3F4B5B'}
+                  onChange={(e) => setAccent(e.target.value)}
+                  title="Pick custom color"
+                  aria-label="Pick custom accent color"
                 />
               </div>
+            </div>
 
-              {selectedTemplate && (
-                <div className="form-section" style={{ marginTop: 4 }}>
-                  <div className="perk-checklist-header">
-                    <h3 className="form-section-title">
-                      Statement Credits ({selectedCreditsCount} / {selectedTemplate.credits.length})
-                    </h3>
-                    {selectedTemplate.credits.length > 0 && (
-                      <div className="perk-preset-links">
-                        <button
-                          type="button"
-                          className="link-btn"
-                          onClick={() => applySelectionPreset('recommended')}
-                        >
-                          Recommended
-                        </button>
-                        <button
-                          type="button"
-                          className="link-btn"
-                          onClick={() => applySelectionPreset('all')}
-                        >
-                          All
-                        </button>
-                        <button
-                          type="button"
-                          className="link-btn"
-                          onClick={() => applySelectionPreset('none')}
-                        >
-                          None
-                        </button>
-                      </div>
-                    )}
-                  </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="card-notes">Notes (optional)</Label>
+              <Textarea
+                id="card-notes"
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Retention offer notes, downgrade path, renewal reminders…"
+              />
+            </div>
 
-                  {selectedTemplate.credits.length === 0 ? (
-                    <p className="field-hint" style={{ margin: 0, lineHeight: 1.5 }}>
-                      No recurring statement credits on this card — it will be tracked in your
-                      wallet and annual fee total.
-                    </p>
-                  ) : (
-                    <div className="perk-checklist">
+            {selectedTemplate && (
+              <div className="space-y-2.5 pt-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-[11px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">
+                    Statement Credits ({selectedCreditsCount} / {selectedTemplate.credits.length})
+                  </h3>
+                  {selectedTemplate.credits.length > 0 && (
+                    <div className="flex items-center gap-1">
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => applySelectionPreset('recommended')}
+                      >
+                        Recommended
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => applySelectionPreset('all')}
+                      >
+                        All
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => applySelectionPreset('none')}
+                      >
+                        None
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
+                {selectedTemplate.credits.length === 0 ? (
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    No recurring statement credits on this card — it will be tracked in your wallet
+                    and annual fee total.
+                  </p>
+                ) : (
+                  <Frame>
+                    <FramePanel className="overflow-hidden divide-y divide-border p-0">
                       {selectedTemplate.credits.map((tpl) => {
                         const sel = creditSelections[tpl.template_id] ?? {
                           selected: false,
@@ -1006,42 +1178,51 @@ export function CardDrawer({
                         return (
                           <div
                             key={tpl.template_id}
-                            className={`perk-check-row ${sel.selected ? 'selected' : ''}`}
+                            className={cn(
+                              'flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors',
+                              sel.selected ? 'bg-background' : 'bg-muted/25 opacity-65',
+                            )}
                           >
-                            <label className="perk-check-label">
-                              <input
-                                type="checkbox"
+                            <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5">
+                              <Checkbox
+                                className="mt-0.5"
                                 checked={sel.selected}
-                                onChange={() => toggleTemplateCredit(tpl.template_id)}
+                                onCheckedChange={() => toggleTemplateCredit(tpl.template_id)}
                               />
-                              <div className="perk-check-text">
-                                <div className="credit-title-line">
-                                  <span className="perk-check-name">{tpl.name}</span>
+                              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-sm font-medium text-foreground">
+                                    {tpl.name}
+                                  </span>
                                   {tpl.period_overrides && (
-                                    <span className="tag tag-override">
-                                      <Sparkles size={9} />
+                                    <Badge size="sm" variant="warning" className="font-mono">
+                                      <Sparkles className="size-2.5" />
                                       <span>{tpl.period_overrides}</span>
-                                    </span>
+                                    </Badge>
                                   )}
                                   {tpl.enrollment_required && (
-                                    <span className="tag tag-enroll">Enroll</span>
+                                    <Badge size="sm" variant="outline" className="text-muted-foreground">
+                                      Enroll
+                                    </Badge>
                                   )}
                                   {tpl.effective_to && (
-                                    <span className="tag tag-enroll">Ends {tpl.effective_to}</span>
+                                    <Badge size="sm" variant="outline" className="text-muted-foreground">
+                                      Ends {tpl.effective_to}
+                                    </Badge>
                                   )}
                                 </div>
-                                <div className="wallet-card-meta">
-                                  <span className="mono">
+                                <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                                  <span className="font-mono tabular-nums">
                                     {formatCurrency(tpl.amount)}
                                     {FREQ_SHORT[tpl.frequency] || ''}
                                   </span>
-                                  <span className="meta-sep">·</span>
+                                  <span className="opacity-45">·</span>
                                   <span>
                                     {tpl.reset_basis === 'anniversary' ? 'Anniversary' : 'Calendar'}
                                   </span>
                                   {tpl.default_tracking_mode === 'ignore' && (
                                     <>
-                                      <span className="meta-sep">·</span>
+                                      <span className="opacity-45">·</span>
                                       <span>Niche perk</span>
                                     </>
                                   )}
@@ -1050,62 +1231,66 @@ export function CardDrawer({
                             </label>
 
                             {sel.selected && (
-                              <button
-                                type="button"
-                                className={`mode-pill ${sel.trackingMode === 'autopilot' ? 'autopilot' : ''}`}
-                                onClick={() => toggleTemplateCreditMode(tpl.template_id)}
-                                title="Click to toggle between Track actively and Autopilot"
+                              <Badge
+                                size="sm"
+                                variant={sel.trackingMode === 'autopilot' ? 'info' : 'secondary'}
+                                render={
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleTemplateCreditMode(tpl.template_id)}
+                                    title="Click to toggle between Track actively and Autopilot"
+                                  />
+                                }
                               >
                                 {sel.trackingMode === 'autopilot' ? 'Autopilot' : 'Track'}
-                              </button>
+                              </Badge>
                             )}
                           </div>
                         );
                       })}
-                    </div>
-                  )}
-                </div>
-              )}
-            </form>
-          )}
-        </div>
-
-        {isFormView && (
-          <div className="drawer-footer">
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => {
-                if (selectedTemplate) setSelectedTemplate(null);
-                else if (view === 'edit') {
-                  setEditingCard(null);
-                  setView('wallet');
-                } else {
-                  onClose();
-                }
-              }}
-            >
-              Cancel
-            </button>
-            <button
-              id="btn-save-card"
-              type="submit"
-              form="card-editor-form"
-              className="btn btn-primary"
-              disabled={saving || !name.trim()}
-            >
-              {saving
-                ? 'Saving…'
-                : view === 'edit'
-                  ? 'Save Card'
-                  : selectedTemplate && selectedCreditsCount > 0
-                    ? `Add Card + ${selectedCreditsCount} ${selectedCreditsCount === 1 ? 'Credit' : 'Credits'}`
-                    : 'Add Card'}
-            </button>
-          </div>
+                    </FramePanel>
+                  </Frame>
+                )}
+              </div>
+            )}
+          </form>
         )}
-      </div>
-    </div>
+      </DrawerPanel>
+
+      {isFormView && (
+        <DrawerFooter>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              if (selectedTemplate) setSelectedTemplate(null);
+              else if (view === 'edit') {
+                setEditingCard(null);
+                setView('wallet');
+              } else {
+                onClose();
+              }
+            }}
+          >
+            Cancel
+          </Button>
+          <Button
+            id="btn-save-card"
+            type="submit"
+            form="card-editor-form"
+            loading={saving}
+            disabled={saving || !name.trim()}
+          >
+            {saving
+              ? 'Saving…'
+              : view === 'edit'
+                ? 'Save Card'
+                : selectedTemplate && selectedCreditsCount > 0
+                  ? `Add Card + ${selectedCreditsCount} ${selectedCreditsCount === 1 ? 'Credit' : 'Credits'}`
+                  : 'Add Card'}
+          </Button>
+        </DrawerFooter>
+      )}
+    </>
   );
 }
 
@@ -1165,17 +1350,17 @@ function DiffCardPanel({ diff, allCredits, onApply }: DiffCardPanelProps) {
   }
 
   return (
-    <div className="diff-card">
-      <div className="diff-card-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+    <Frame>
+      <FrameHeader className="flex-row items-center justify-between gap-2 px-3.5 py-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           <span
-            className="group-swatch"
-            style={{ background: diff.card.accent || diff.catalogCard.accent }}
+            className="size-2.5 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/15"
+            style={{ backgroundColor: diff.card.accent || diff.catalogCard.accent }}
             aria-hidden="true"
           />
-          <div style={{ minWidth: 0 }}>
-            <div className="wallet-card-name">{diff.card.name}</div>
-            <div className="wallet-card-sub">
+          <div className="min-w-0">
+            <div className="truncate text-sm font-semibold text-foreground">{diff.card.name}</div>
+            <div className="text-[11px] text-muted-foreground">
               {diff.catalogCard.issuer} · Verified {diff.catalogCard.last_verified}
             </div>
           </div>
@@ -1184,65 +1369,85 @@ function DiffCardPanel({ diff, allCredits, onApply }: DiffCardPanelProps) {
           href={diff.catalogCard.source_url}
           target="_blank"
           rel="noopener noreferrer"
-          className="source-link"
+          className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
         >
           <span>Terms</span>
-          <ExternalLink size={12} />
+          <ExternalLink className="size-3" />
         </a>
-      </div>
+      </FrameHeader>
 
-      <div className="diff-card-body">
+      <FramePanel className="overflow-hidden divide-y divide-border p-0">
         {diff.annualFeeChange && (
-          <label className="diff-row">
-            <input
-              type="checkbox"
+          <label className="flex cursor-pointer items-start gap-2.5 px-3.5 py-3 hover:bg-muted/35">
+            <Checkbox
+              className="mt-0.5"
               checked={applyAnnualFee}
-              onChange={(e) => setApplyAnnualFee(e.target.checked)}
+              onCheckedChange={(checked) => setApplyAnnualFee(Boolean(checked))}
             />
-            <div className="diff-row-content">
-              <div className="credit-title-line">
-                <span className="diff-badge fee">Annual Fee</span>
-                <strong className="mono">
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge size="sm" variant="warning">
+                  Annual Fee
+                </Badge>
+                <strong className="font-mono text-xs font-semibold tabular-nums">
                   {formatCurrency(diff.annualFeeChange.current)} →{' '}
                   {formatCurrency(diff.annualFeeChange.latest)}
                 </strong>
               </div>
-              <span className="field-hint">Updates the card&apos;s annual fee in your Sheet.</span>
+              <span className="text-xs text-muted-foreground">
+                Updates the card&apos;s annual fee in your Sheet.
+              </span>
             </div>
           </label>
         )}
 
         {diff.updatedCredits.map((item) => (
-          <label key={item.existing.credit_id} className="diff-row">
-            <input
-              type="checkbox"
+          <label
+            key={item.existing.credit_id}
+            className="flex cursor-pointer items-start gap-2.5 px-3.5 py-3 hover:bg-muted/35"
+          >
+            <Checkbox
+              className="mt-0.5"
               checked={selectedUpdated.has(item.existing.credit_id)}
-              onChange={() => toggleInSet(setSelectedUpdated, item.existing.credit_id)}
+              onCheckedChange={() => toggleInSet(setSelectedUpdated, item.existing.credit_id)}
             />
-            <div className="diff-row-content">
-              <div className="credit-title-line">
-                <span className="diff-badge changed">Changed</span>
-                <strong>{item.existing.name}</strong>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge size="sm" variant="info">
+                  Changed
+                </Badge>
+                <strong className="text-xs font-semibold text-foreground">
+                  {item.existing.name}
+                </strong>
               </div>
-              <span className="field-hint mono">{item.changedFields.join(' · ')}</span>
+              <span className="font-mono text-[11px] text-muted-foreground">
+                {item.changedFields.join(' · ')}
+              </span>
             </div>
           </label>
         ))}
 
         {diff.retiredCredits.map((item) => (
-          <label key={item.existing.credit_id} className="diff-row">
-            <input
-              type="checkbox"
+          <label
+            key={item.existing.credit_id}
+            className="flex cursor-pointer items-start gap-2.5 px-3.5 py-3 hover:bg-muted/35"
+          >
+            <Checkbox
+              className="mt-0.5"
               checked={selectedRetired.has(item.existing.credit_id)}
-              onChange={() => toggleInSet(setSelectedRetired, item.existing.credit_id)}
+              onCheckedChange={() => toggleInSet(setSelectedRetired, item.existing.credit_id)}
             />
-            <div className="diff-row-content">
-              <div className="credit-title-line">
-                <span className="diff-badge retired">Retired</span>
-                <strong>{item.existing.name}</strong>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge size="sm" variant="error">
+                  Retired
+                </Badge>
+                <strong className="text-xs font-semibold text-foreground">
+                  {item.existing.name}
+                </strong>
               </div>
-              <span className="field-hint">
-                Sets end date to <span className="mono">{item.retired.ended_on}</span>
+              <span className="text-xs text-muted-foreground">
+                Sets end date to <span className="font-mono">{item.retired.ended_on}</span>
                 {item.retired.note ? ` — ${item.retired.note}` : ''}
               </span>
             </div>
@@ -1250,40 +1455,48 @@ function DiffCardPanel({ diff, allCredits, onApply }: DiffCardPanelProps) {
         ))}
 
         {diff.newCredits.map((tpl) => (
-          <label key={tpl.template_id} className="diff-row">
-            <input
-              type="checkbox"
+          <label
+            key={tpl.template_id}
+            className="flex cursor-pointer items-start gap-2.5 px-3.5 py-3 hover:bg-muted/35"
+          >
+            <Checkbox
+              className="mt-0.5"
               checked={selectedNew.has(tpl.template_id)}
-              onChange={() => toggleInSet(setSelectedNew, tpl.template_id)}
+              onCheckedChange={() => toggleInSet(setSelectedNew, tpl.template_id)}
             />
-            <div className="diff-row-content">
-              <div className="credit-title-line">
-                <span className="diff-badge new">New Perk</span>
-                <strong>{tpl.name}</strong>
-                <span className="mono field-hint">
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge size="sm" variant="success">
+                  New Perk
+                </Badge>
+                <strong className="text-xs font-semibold text-foreground">{tpl.name}</strong>
+                <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
                   {formatCurrency(tpl.amount)}
                   {FREQ_SHORT[tpl.frequency] || ''}
                 </span>
               </div>
-              {tpl.notes && <span className="field-hint">{tpl.notes}</span>}
+              {tpl.notes && <span className="text-xs text-muted-foreground">{tpl.notes}</span>}
             </div>
           </label>
         ))}
-      </div>
+      </FramePanel>
 
-      <div className="diff-card-footer">
-        <span className="field-hint">
+      <FrameFooter className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {selectedCount} of {diff.totalChanges} selected
         </span>
-        <button
-          type="button"
-          className="btn btn-emerald"
+        <Button
+          size="sm"
+          loading={applying}
           disabled={applying || selectedCount === 0}
           onClick={() => void handleApplyClick()}
+          className="border-success bg-success text-white hover:bg-success/90 dark:text-stone-950"
         >
-          {applying ? 'Applying…' : `Apply ${selectedCount} ${selectedCount === 1 ? 'Update' : 'Updates'}`}
-        </button>
-      </div>
-    </div>
+          {applying
+            ? 'Applying…'
+            : `Apply ${selectedCount} ${selectedCount === 1 ? 'Update' : 'Updates'}`}
+        </Button>
+      </FrameFooter>
+    </Frame>
   );
 }
