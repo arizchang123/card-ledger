@@ -16,6 +16,7 @@ export const DEFAULT_PREFS: PresentationPrefs = {
   showCompleted: true,
   showIgnored: false,
   theme: 'system',
+  sidebarCollapsed: false,
 };
 
 function safeRead<T>(key: string): T | null {
@@ -83,6 +84,7 @@ export function loadPrefs(): PresentationPrefs {
     showCompleted: stored.showCompleted ?? DEFAULT_PREFS.showCompleted,
     showIgnored: stored.showIgnored ?? DEFAULT_PREFS.showIgnored,
     theme: stored.theme ?? DEFAULT_PREFS.theme,
+    sidebarCollapsed: stored.sidebarCollapsed ?? DEFAULT_PREFS.sidebarCollapsed,
   };
 }
 

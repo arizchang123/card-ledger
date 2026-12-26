@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  Calendar,
   ChevronDown,
   CreditCard,
   Database,
@@ -63,13 +64,14 @@ import {
   savePrefs,
   saveSyncConfig,
 } from './lib/storage';
+import { AppSidebar, type SidebarCardSummary } from './components/AppSidebar';
 import { Header } from './components/Header';
 import { SummaryStrip } from './components/SummaryStrip';
 import { ControlBar } from './components/ControlBar';
 import { CreditRow } from './components/CreditRow';
 import { CreditDrawer } from './components/CreditDrawer';
 import { CardDrawer, type CardDrawerTab } from './components/CardDrawer';
-import { SyncDrawer } from './components/SyncDrawer';
+import { SettingsDrawer, type SettingsDrawerTab } from './components/SettingsDrawer';
 
 const THEME_ORDER: ThemeMode[] = ['system', 'light', 'dark'];
 
@@ -117,7 +119,11 @@ export function App() {
     initialView: CardDrawerTab;
     editCardId: string | null;
   }>({ open: false, initialView: 'wallet', editCardId: null });
-  const [syncDrawerOpen, setSyncDrawerOpen] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [settingsDrawerState, setSettingsDrawerState] = useState<{
+    open: boolean;
+    initialTab: SettingsDrawerTab;
+  }>({ open: false, initialTab: 'general' });
   const [dismissedUpdatesBanner, setDismissedUpdatesBanner] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -172,6 +178,18 @@ export function App() {
       savePrefs(next);
       return next;
     });
+  }, []);
+
+  const toggleSidebarCollapsed = useCallback(() => {
+    setPrefs((prev) => {
+      const next = { ...prev, sidebarCollapsed: !prev.sidebarCollapsed };
+      savePrefs(next);
+      return next;
+    });
+  }, []);
+
+  const openSettings = useCallback((initialTab: SettingsDrawerTab = 'general') => {
+    setSettingsDrawerState({ open: true, initialTab });
   }, []);
 
   const updateFilters = useCallback((patch: Partial<QueueFilters>) => {
@@ -249,7 +267,7 @@ export function App() {
     };
   }, [persistSnapshot, showToast]);
 
-  // Desktop keyboard shortcuts: "/" focuses search, "r" syncs. (Base UI handles Escape on drawers.)
+  // Desktop keyboard shortcuts: "/" focuses search, "r" syncs, "⌘B" toggles side panel.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -261,9 +279,14 @@ export function App() {
           target.isContentEditable);
 
       if (inInput) return;
-      if (drawerState.open || cardDrawerState.open || syncDrawerOpen) return;
+      if (drawerState.open || cardDrawerState.open || settingsDrawerState.open || mobileSidebarOpen) {
+        return;
+      }
 
-      if (e.key === '/') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        toggleSidebarCollapsed();
+      } else if (e.key === '/' && !e.metaKey && !e.ctrlKey) {
         e.preventDefault();
         searchInputRef.current?.focus();
       } else if (e.key === 'r' && !e.metaKey && !e.ctrlKey && syncConfig && !isSyncing) {
@@ -273,7 +296,16 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [drawerState.open, cardDrawerState.open, syncDrawerOpen, syncConfig, isSyncing, performSync]);
+  }, [
+    drawerState.open,
+    cardDrawerState.open,
+    settingsDrawerState.open,
+    mobileSidebarOpen,
+    syncConfig,
+    isSyncing,
+    performSync,
+    toggleSidebarCollapsed,
+  ]);
 
   // Evaluate credits & derive summary + groups.
   const { items, summary } = useMemo(
@@ -590,9 +622,58 @@ export function App() {
     updatePrefs({ theme: THEME_ORDER[(idx + 1) % THEME_ORDER.length] });
   };
 
-  const activeCardCount = useMemo(
-    () => snapshot.cards.filter((c) => c.status === 'active').length,
+  const activeCards = useMemo(
+    () => snapshot.cards.filter((c) => c.status === 'active'),
     [snapshot.cards],
+  );
+
+  const sidebarCards = useMemo<SidebarCardSummary[]>(() => {
+    const countsByCard = new Map<
+      string,
+      { actionableCount: number; urgentCount: number; remainingAmount: number }
+    >();
+    for (const item of items) {
+      if (item.bucket === 'ignored' || item.bucket === 'completed' || item.bucket === 'autopilot') {
+        continue;
+      }
+      const prev = countsByCard.get(item.card.card_id) ?? {
+        actionableCount: 0,
+        urgentCount: 0,
+        remainingAmount: 0,
+      };
+      prev.actionableCount += 1;
+      if (item.bucket === 'urgent') prev.urgentCount += 1;
+      prev.remainingAmount = roundCents(
+        prev.remainingAmount +
+          (prefs.valueMode === 'personal' ? item.personalRemaining : item.remainingAmount),
+      );
+      countsByCard.set(item.card.card_id, prev);
+    }
+
+    return activeCards.map((card) => {
+      const stats = countsByCard.get(card.card_id) ?? {
+        actionableCount: 0,
+        urgentCount: 0,
+        remainingAmount: 0,
+      };
+      return { card, ...stats };
+    });
+  }, [activeCards, items, prefs.valueMode]);
+
+  const selectedCard = useMemo(
+    () =>
+      filters.cardId !== 'all'
+        ? activeCards.find((c) => c.card_id === filters.cardId) ?? null
+        : null,
+    [activeCards, filters.cardId],
+  );
+
+  const selectedCardSummary = useMemo(
+    () =>
+      selectedCard
+        ? sidebarCards.find((entry) => entry.card.card_id === selectedCard.card_id) ?? null
+        : null,
+    [selectedCard, sidebarCards],
   );
 
   const catalogDiffs = useMemo(
@@ -604,19 +685,18 @@ export function App() {
     Boolean(filters.search.trim()) || filters.cardId !== 'all' || filters.frequency !== 'all';
 
   return (
-    <div className="isolate relative flex min-h-dvh flex-col bg-canvas pb-[calc(4rem+env(safe-area-inset-bottom,0px))]">
-      <Header
-        syncConfig={syncConfig}
-        isSyncing={isSyncing}
-        syncError={syncError}
-        theme={prefs.theme}
-        cardCount={activeCardCount}
+    <div className="isolate relative flex min-h-dvh bg-canvas">
+      <AppSidebar
+        collapsed={prefs.sidebarCollapsed}
+        mobileOpen={mobileSidebarOpen}
+        onToggleCollapsed={toggleSidebarCollapsed}
+        onMobileOpenChange={setMobileSidebarOpen}
+        cards={sidebarCards}
+        totalActionableCount={summary.actionableCount}
+        activeCardId={selectedCard ? selectedCard.card_id : 'all'}
+        onSelectCard={(cardId) => updateFilters({ cardId })}
+        activeCardCount={activeCards.length}
         catalogUpdateCount={catalogDiffs.length}
-        onCycleTheme={cycleTheme}
-        onOpenSync={() => setSyncDrawerOpen(true)}
-        onSyncNow={() => {
-          if (syncConfig) void performSync(syncConfig, false);
-        }}
         onOpenCards={() =>
           setCardDrawerState({
             open: true,
@@ -624,101 +704,205 @@ export function App() {
             editCardId: null,
           })
         }
+        syncConfig={syncConfig}
+        isSyncing={isSyncing}
+        syncError={syncError}
+        onSyncNow={() => {
+          if (syncConfig) void performSync(syncConfig, false);
+        }}
+        theme={prefs.theme}
+        onSelectTheme={(theme) => updatePrefs({ theme })}
+        onCycleTheme={cycleTheme}
+        isSimulatingDate={Boolean(simulatedDate)}
+        onOpenSettings={openSettings}
       />
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-4 pt-5 sm:px-6 sm:pt-6">
-        {syncError && (
-          <Alert variant="error" className="items-center">
-            <AlertCircle />
-            <AlertDescription className="text-foreground">
-              <p className="m-0">{syncError}</p>
-            </AlertDescription>
-            {syncConfig && (
+      <div className="flex min-w-0 flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom,0px))]">
+        <Header
+          syncError={syncError}
+          catalogUpdateCount={catalogDiffs.length}
+          activeCard={selectedCard}
+          isSimulatingDate={Boolean(simulatedDate)}
+          onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+          onClearCardFilter={() => updateFilters({ cardId: 'all' })}
+          onOpenGeneralSettings={() => openSettings('general')}
+        />
+
+        <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-4 pt-5 sm:px-6 lg:px-8 lg:pt-6">
+          {selectedCard ? (
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b pb-3.5">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span
+                  className="size-3 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/15"
+                  style={{ backgroundColor: selectedCard.accent || 'var(--muted-foreground)' }}
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <h1 className="truncate font-heading text-base font-semibold tracking-[-0.02em] text-foreground sm:text-lg">
+                    {selectedCard.name}
+                  </h1>
+                  <p className="truncate text-xs text-muted-foreground tabular-nums">
+                    {selectedCard.issuer}
+                    {selectedCard.owner ? ` · ${selectedCard.owner}` : ''} ·{' '}
+                    {formatCurrency(selectedCard.annual_fee)} AF
+                    {selectedCardSummary && selectedCardSummary.actionableCount > 0
+                      ? ` · ${formatCurrency(selectedCardSummary.remainingAmount)} left`
+                      : ''}
+                  </p>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    setCardDrawerState({
+                      open: true,
+                      initialView: 'edit',
+                      editCardId: selectedCard.card_id,
+                    })
+                  }
+                >
+                  <Pencil className="size-3.5" />
+                  <span>Edit Card</span>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => updateFilters({ cardId: 'all' })}
+                >
+                  <X className="size-3.5" />
+                  <span>All Cards</span>
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <h1 className="sr-only">Card Ledger</h1>
+          )}
+
+          {simulatedDate && (
+            <Alert variant="info" role="status" className="items-center">
+              <Calendar />
+              <AlertDescription className="text-xs leading-relaxed sm:text-[13px]">
+                <p className="m-0">
+                  <strong className="font-medium text-foreground">Previewing ledger</strong> as of{' '}
+                  <span className="font-mono text-foreground">{simulatedDate}</span> — cycles and
+                  expirations reflect this date.
+                </p>
+              </AlertDescription>
               <AlertAction>
-                <Button size="sm" variant="outline" onClick={() => void performSync(syncConfig, false)}>
-                  Retry
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => openSettings('general')}
+                >
+                  Change
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setSimulatedDate(null)}
+                >
+                  Reset to today
                 </Button>
               </AlertAction>
-            )}
-          </Alert>
-        )}
+            </Alert>
+          )}
 
-        {!syncConfig && (
-          <Alert className="items-center bg-background shadow-xs/5">
-            <Database className="text-warning" />
-            <AlertDescription className="text-xs leading-relaxed sm:text-[13px]">
-              <p className="m-0">
-                <strong className="font-medium text-foreground">Demo Portfolio</strong> — try
-                checking off credits, adding cards from the{' '}
-                <strong className="font-medium text-foreground">Cards</strong> catalog, or clicking{' '}
-                <strong className="font-medium text-foreground">Uber Cash</strong> to inspect the{' '}
-                <span className="rounded bg-muted px-1 py-0.5 font-mono text-[11px] text-foreground">
-                  12=35
-                </span>{' '}
-                December override.
-              </p>
-            </AlertDescription>
-            <AlertAction>
-              <Button size="sm" onClick={() => setSyncDrawerOpen(true)}>
-                Connect Sheet
-              </Button>
-            </AlertAction>
-          </Alert>
-        )}
+          {syncError && (
+            <Alert variant="error" className="items-center">
+              <AlertCircle />
+              <AlertDescription className="text-foreground">
+                <p className="m-0">{syncError}</p>
+              </AlertDescription>
+              {syncConfig && (
+                <AlertAction>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void performSync(syncConfig, false)}
+                  >
+                    Retry
+                  </Button>
+                </AlertAction>
+              )}
+            </Alert>
+          )}
 
-        {catalogDiffs.length > 0 && !dismissedUpdatesBanner && (
-          <Alert variant="warning" role="status" className="items-center">
-            <Sparkles />
-            <AlertDescription className="text-xs leading-relaxed sm:text-[13px]">
-              <p className="m-0">
-                <strong className="font-medium text-foreground">
-                  Catalog updates available for {catalogDiffs.length}{' '}
-                  {catalogDiffs.length === 1 ? 'card' : 'cards'}
-                </strong>{' '}
-                ({catalogDiffs.map((d) => d.card.short_name).join(', ')}) — verified{' '}
-                <span className="font-mono text-foreground">{CARD_CATALOG.lastAudited}</span>.
-              </p>
-            </AlertDescription>
-            <AlertAction>
-              <Button
-                id="btn-review-catalog-updates"
-                size="sm"
-                onClick={() =>
-                  setCardDrawerState({ open: true, initialView: 'updates', editCardId: null })
-                }
-              >
-                Review Updates
-              </Button>
-              <Button
-                size="icon-sm"
-                variant="ghost"
-                onClick={() => setDismissedUpdatesBanner(true)}
-                aria-label="Dismiss catalog updates banner"
-              >
-                <X className="size-3.5" />
-              </Button>
-            </AlertAction>
-          </Alert>
-        )}
+          {!syncConfig && (
+            <Alert className="items-center bg-background shadow-xs/5">
+              <Database className="text-warning" />
+              <AlertDescription className="text-xs leading-relaxed sm:text-[13px]">
+                <p className="m-0">
+                  <strong className="font-medium text-foreground">Demo Portfolio</strong> — try
+                  checking off credits, adding cards from the{' '}
+                  <strong className="font-medium text-foreground">Manage Cards</strong> catalog, or
+                  clicking <strong className="font-medium text-foreground">Uber Cash</strong> to
+                  inspect the{' '}
+                  <span className="rounded bg-muted px-1 py-0.5 font-mono text-[11px] text-foreground">
+                    12=35
+                  </span>{' '}
+                  December override.
+                </p>
+              </AlertDescription>
+              <AlertAction>
+                <Button size="sm" onClick={() => openSettings('sync')}>
+                  Connect Sheet
+                </Button>
+              </AlertAction>
+            </Alert>
+          )}
 
-        <SummaryStrip
-          summary={summary}
-          valueMode={prefs.valueMode}
-          urgentDaysThreshold={prefs.urgentDaysThreshold}
-        />
+          {catalogDiffs.length > 0 && !dismissedUpdatesBanner && (
+            <Alert variant="warning" role="status" className="items-center">
+              <Sparkles />
+              <AlertDescription className="text-xs leading-relaxed sm:text-[13px]">
+                <p className="m-0">
+                  <strong className="font-medium text-foreground">
+                    Catalog updates available for {catalogDiffs.length}{' '}
+                    {catalogDiffs.length === 1 ? 'card' : 'cards'}
+                  </strong>{' '}
+                  ({catalogDiffs.map((d) => d.card.short_name).join(', ')}) — verified{' '}
+                  <span className="font-mono text-foreground">{CARD_CATALOG.lastAudited}</span>.
+                </p>
+              </AlertDescription>
+              <AlertAction>
+                <Button
+                  id="btn-review-catalog-updates"
+                  size="sm"
+                  onClick={() =>
+                    setCardDrawerState({ open: true, initialView: 'updates', editCardId: null })
+                  }
+                >
+                  Review Updates
+                </Button>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  onClick={() => setDismissedUpdatesBanner(true)}
+                  aria-label="Dismiss catalog updates banner"
+                >
+                  <X className="size-3.5" />
+                </Button>
+              </AlertAction>
+            </Alert>
+          )}
 
-        <ControlBar
-          cards={snapshot.cards}
-          prefs={prefs}
-          filters={filters}
-          counts={visibilityCounts}
-          referenceDate={referenceDate}
-          isSimulatingDate={Boolean(simulatedDate)}
-          searchInputRef={searchInputRef}
-          onUpdatePrefs={updatePrefs}
-          onUpdateFilters={updateFilters}
-          onChangeSimulatedDate={setSimulatedDate}
-        />
+          <SummaryStrip
+            summary={summary}
+            valueMode={prefs.valueMode}
+            urgentDaysThreshold={prefs.urgentDaysThreshold}
+          />
+
+          <ControlBar
+            cards={snapshot.cards}
+            prefs={prefs}
+            filters={filters}
+            counts={visibilityCounts}
+            searchInputRef={searchInputRef}
+            onUpdatePrefs={updatePrefs}
+            onUpdateFilters={updateFilters}
+          />
 
         <section className="flex flex-col gap-4" aria-label="Credits action queue">
           {groups.length === 0 ? (
@@ -895,7 +1079,8 @@ export function App() {
             })
           )}
         </section>
-      </main>
+        </main>
+      </div>
 
       <CreditDrawer
         open={drawerState.open && Boolean(activeDrawerItem)}
@@ -927,11 +1112,20 @@ export function App() {
         onApplyCatalogDiff={handleApplyCatalogDiff}
       />
 
-      <SyncDrawer
-        open={syncDrawerOpen}
+      <SettingsDrawer
+        open={settingsDrawerState.open}
+        initialTab={settingsDrawerState.initialTab}
+        prefs={prefs}
+        referenceDate={referenceDate}
+        isSimulatingDate={Boolean(simulatedDate)}
         syncConfig={syncConfig}
         isSyncing={isSyncing}
-        onOpenChange={setSyncDrawerOpen}
+        syncError={syncError}
+        onOpenChange={(open) => {
+          if (!open) setSettingsDrawerState((s) => ({ ...s, open: false }));
+        }}
+        onUpdatePrefs={updatePrefs}
+        onChangeSimulatedDate={setSimulatedDate}
         onConnect={handleConnectSheet}
         onDisconnect={handleDisconnectSheet}
         onSyncNow={async () => {

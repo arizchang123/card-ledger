@@ -67,6 +67,7 @@ const defaultPrefs: PresentationPrefs = {
   showCompleted: true,
   showIgnored: false,
   theme: 'system',
+  sidebarCollapsed: false,
 };
 
 describe('parsePeriodOverrides & Amex Plat December Uber credit', () => {

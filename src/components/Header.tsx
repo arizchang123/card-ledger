@@ -1,177 +1,95 @@
-import { CreditCard, Monitor, Moon, RefreshCw, Sun } from 'lucide-react';
+import { PanelLeft, X } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Tooltip, TooltipPopup, TooltipTrigger } from '@/components/ui/tooltip';
-import { cn } from '@/lib/utils';
-import type { SyncConfig, ThemeMode } from '../types';
+import type { Card } from '../types';
+import { BrandMark } from './AppSidebar';
 
 interface HeaderProps {
-  syncConfig: SyncConfig | null;
-  isSyncing: boolean;
   syncError: string | null;
-  theme: ThemeMode;
-  cardCount: number;
   catalogUpdateCount: number;
-  onCycleTheme: () => void;
-  onOpenSync: () => void;
-  onSyncNow: () => void;
-  onOpenCards: () => void;
+  activeCard: Card | null;
+  isSimulatingDate: boolean;
+  onOpenMobileSidebar: () => void;
+  onClearCardFilter: () => void;
+  onOpenGeneralSettings: () => void;
 }
 
 export function Header({
-  syncConfig,
-  isSyncing,
   syncError,
-  theme,
-  cardCount,
   catalogUpdateCount,
-  onCycleTheme,
-  onOpenSync,
-  onSyncNow,
-  onOpenCards,
+  activeCard,
+  isSimulatingDate,
+  onOpenMobileSidebar,
+  onClearCardFilter,
+  onOpenGeneralSettings,
 }: HeaderProps) {
-  const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor;
-  const themeLabel =
-    theme === 'dark' ? 'Theme: Dark' : theme === 'light' ? 'Theme: Light' : 'Theme: System';
-
-  const statusDotClass = syncError
+  const menuBadgeClass = syncError
     ? 'bg-destructive'
-    : syncConfig
-      ? 'bg-success'
-      : 'bg-warning';
+    : catalogUpdateCount > 0
+      ? 'bg-warning'
+      : null;
 
   return (
-    <header className="sticky top-0 z-30 border-b bg-canvas/85 backdrop-blur-md pt-[env(safe-area-inset-top,0px)]">
+    <header className="sticky top-0 z-30 border-b bg-canvas/85 backdrop-blur-md pt-[env(safe-area-inset-top,0px)] lg:hidden">
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-2 px-4 sm:px-6">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div
-            className="grid size-7.5 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground shadow-xs/10"
-            aria-hidden="true"
+        <div className="flex min-w-0 items-center gap-2">
+          <Button
+            id="btn-mobile-sidebar"
+            variant="ghost"
+            size="icon-sm"
+            onClick={onOpenMobileSidebar}
+            aria-label="Open navigation menu"
+            className="relative -ms-1.5 text-muted-foreground hover:text-foreground"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-              <rect
-                x="2.5"
-                y="5"
-                width="19"
-                height="14"
-                rx="3"
-                stroke="currentColor"
-                strokeWidth="2.1"
-              />
-              <path d="M2.5 10.2h19" stroke="currentColor" strokeWidth="2.1" />
-              <path
-                d="M6.5 14.8h5"
-                stroke="currentColor"
-                strokeWidth="2.1"
-                strokeLinecap="round"
-              />
-            </svg>
-          </div>
-          <h1 className="shrink-0 whitespace-nowrap font-heading text-[0.95rem] font-semibold tracking-[-0.02em] text-foreground">
-            Card Ledger
-          </h1>
-        </div>
-
-        <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  id="btn-sync-status"
-                  variant="outline"
-                  size="sm"
-                  onClick={onOpenSync}
-                  className="max-w-28 rounded-full px-2.5 sm:max-w-48"
-                />
-              }
-            >
+            <PanelLeft className="size-4.5" />
+            {menuBadgeClass && (
               <span
-                className={cn('size-2 shrink-0 rounded-full', statusDotClass)}
+                className={`absolute top-1 right-1 size-1.5 rounded-full ring-2 ring-canvas ${menuBadgeClass}`}
                 aria-hidden="true"
               />
-              <span className="truncate text-xs font-medium">
-                {syncConfig ? (
-                  syncConfig.sheetTitle || 'Google Sheet'
-                ) : (
-                  <>
-                    Demo<span className="hidden sm:inline"> · Connect</span>
-                  </>
-                )}
-              </span>
-            </TooltipTrigger>
-            <TooltipPopup>
-              {syncConfig
-                ? `Connected to ${syncConfig.sheetTitle || 'Google Sheet'}`
-                : 'Using local demo data — click to connect your Google Sheet'}
-            </TooltipPopup>
-          </Tooltip>
+            )}
+          </Button>
 
-          {syncConfig && (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    id="btn-sync-refresh"
-                    variant="outline"
-                    size="icon-sm"
-                    onClick={onSyncNow}
-                    disabled={isSyncing}
-                    aria-label="Sync with Google Sheet"
-                  />
-                }
-              >
-                <RefreshCw className={cn('size-3.5', isSyncing && 'animate-spin')} />
-              </TooltipTrigger>
-              <TooltipPopup>Sync with Google Sheet (r)</TooltipPopup>
-            </Tooltip>
+          <button
+            type="button"
+            onClick={onClearCardFilter}
+            className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <BrandMark />
+            <span className="truncate font-heading text-[0.95rem] font-semibold tracking-[-0.02em] text-foreground">
+              Card Ledger
+            </span>
+          </button>
+        </div>
+
+        <div className="flex min-w-0 shrink-0 items-center gap-1.5">
+          {isSimulatingDate && (
+            <Badge
+              variant="info"
+              size="sm"
+              render={<button type="button" onClick={onOpenGeneralSettings} />}
+              className="font-mono"
+            >
+              Preview
+            </Badge>
           )}
 
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  id="btn-theme-toggle"
-                  variant="outline"
-                  size="icon-sm"
-                  onClick={onCycleTheme}
-                  aria-label={themeLabel}
-                />
-              }
+          {activeCard && (
+            <button
+              type="button"
+              onClick={onClearCardFilter}
+              aria-label={`Clear ${activeCard.short_name} filter`}
+              className="inline-flex h-7 max-w-36 cursor-pointer items-center gap-1.5 rounded-full border border-input bg-background px-2.5 text-xs font-medium text-foreground shadow-xs/5 transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <ThemeIcon className="size-3.5" />
-            </TooltipTrigger>
-            <TooltipPopup>{themeLabel}</TooltipPopup>
-          </Tooltip>
-
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  id="btn-manage-cards"
-                  variant="outline"
-                  size="sm"
-                  onClick={onOpenCards}
-                  className="gap-1.5"
-                />
-              }
-            >
-              <CreditCard className="size-3.5" />
-              <span className="hidden sm:inline">Cards</span>
-              <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] leading-none text-muted-foreground tabular-nums">
-                {cardCount}
-              </span>
-              {catalogUpdateCount > 0 && (
-                <span
-                  className="size-1.5 rounded-full bg-warning"
-                  aria-label={`${catalogUpdateCount} catalog updates`}
-                />
-              )}
-            </TooltipTrigger>
-            <TooltipPopup>
-              {catalogUpdateCount > 0
-                ? `${catalogUpdateCount} ${catalogUpdateCount === 1 ? 'card has' : 'cards have'} catalog updates available`
-                : 'Add or manage credit cards'}
-            </TooltipPopup>
-          </Tooltip>
+              <span
+                className="size-2 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/15"
+                style={{ backgroundColor: activeCard.accent || 'var(--muted-foreground)' }}
+                aria-hidden="true"
+              />
+              <span className="truncate">{activeCard.short_name}</span>
+              <X className="size-3 shrink-0 text-muted-foreground" />
+            </button>
+          )}
         </div>
       </div>
     </header>

@@ -133,6 +133,7 @@ export interface PresentationPrefs {
   showCompleted: boolean;
   showIgnored: boolean;
   theme: ThemeMode;
+  sidebarCollapsed: boolean;
 }
 
 export interface QueueFilters {

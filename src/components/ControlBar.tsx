@@ -1,11 +1,8 @@
-import { type RefObject, useMemo, useState } from 'react';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { type RefObject, useMemo } from 'react';
+import { Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Frame, FramePanel } from '@/components/ui/frame';
-import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Kbd } from '@/components/ui/kbd';
-import { Label } from '@/components/ui/label';
 import { SegmentedControl, SegmentedControlItem } from '@/components/ui/segmented-control';
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
@@ -27,12 +24,9 @@ interface ControlBarProps {
     completed: number;
     ignored: number;
   };
-  referenceDate: string;
-  isSimulatingDate: boolean;
   searchInputRef: RefObject<HTMLInputElement | null>;
   onUpdatePrefs: (patch: Partial<PresentationPrefs>) => void;
   onUpdateFilters: (patch: Partial<QueueFilters>) => void;
-  onChangeSimulatedDate: (dateIso: string | null) => void;
 }
 
 const GROUP_OPTIONS: { value: GroupByMode; label: string }[] = [
@@ -58,28 +52,15 @@ const FREQUENCY_ITEMS: { value: CreditFrequency | 'all'; label: string }[] = [
   { value: 'multi_year', label: 'Multi-year' },
 ];
 
-const URGENT_DAY_ITEMS = [
-  { value: '5', label: '≤ 5 days' },
-  { value: '7', label: '≤ 7 days' },
-  { value: '10', label: '≤ 10 days' },
-  { value: '14', label: '≤ 14 days' },
-  { value: '21', label: '≤ 21 days' },
-];
-
 export function ControlBar({
   cards,
   prefs,
   filters,
   counts,
-  referenceDate,
-  isSimulatingDate,
   searchInputRef,
   onUpdatePrefs,
   onUpdateFilters,
-  onChangeSimulatedDate,
 }: ControlBarProps) {
-  const [showTuning, setShowTuning] = useState(false);
-
   const activeCards = useMemo(() => cards.filter((c) => c.status === 'active'), [cards]);
 
   const cardFilterItems = useMemo(
@@ -92,7 +73,7 @@ export function ControlBar({
 
   return (
     <section className="flex flex-col gap-2.5" aria-label="Presentation and filter controls">
-      {/* Row 1: Group, Valuation Lens, Sort, Tune */}
+      {/* Row 1: Group, Valuation Lens, Sort */}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <SegmentedControl
@@ -192,25 +173,10 @@ export function ControlBar({
               ))}
             </SelectPopup>
           </Select>
-
-          <Button
-            id="btn-toggle-tuning"
-            size="sm"
-            variant={showTuning || isSimulatingDate ? 'default' : 'outline'}
-            onClick={() => setShowTuning((v) => !v)}
-            title="Tune urgency threshold or preview another date"
-            className="shrink-0"
-          >
-            <SlidersHorizontal className="size-3.5" />
-            <span className="hidden sm:inline">Tune</span>
-            {isSimulatingDate && (
-              <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" />
-            )}
-          </Button>
         </div>
       </div>
 
-      {/* Row 2: Search, Card/Cycle filters, Visibility toggles */}
+      {/* Row 2: Search, Card (mobile)/Cycle filters, Visibility toggles */}
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-1 flex-wrap items-center gap-2">
           <InputGroup className="min-w-52 flex-1 sm:max-w-sm">
@@ -254,7 +220,7 @@ export function ControlBar({
                 id="select-filter-card"
                 size="sm"
                 aria-label="Filter by card"
-                className="min-w-0 flex-1 sm:w-auto sm:min-w-34"
+                className="min-w-0 flex-1 sm:w-auto sm:min-w-34 lg:hidden"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -317,59 +283,6 @@ export function ControlBar({
           />
         </div>
       </div>
-
-      {showTuning && (
-        <Frame>
-          <FramePanel className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
-            <div className="flex items-center gap-2.5">
-              <Label htmlFor="select-urgent-days" className="text-xs text-muted-foreground">
-                Urgent window
-              </Label>
-              <Select
-                items={URGENT_DAY_ITEMS}
-                value={String(prefs.urgentDaysThreshold)}
-                onValueChange={(value) => {
-                  if (value) onUpdatePrefs({ urgentDaysThreshold: Number(value) });
-                }}
-              >
-                <SelectTrigger id="select-urgent-days" size="sm" className="w-28 min-w-0">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectPopup alignItemWithTrigger={false}>
-                  {URGENT_DAY_ITEMS.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Label htmlFor="input-preview-date" className="text-xs text-muted-foreground">
-                Preview date
-              </Label>
-              <Input
-                id="input-preview-date"
-                size="sm"
-                type="date"
-                className="w-40 font-mono text-xs"
-                value={referenceDate}
-                onChange={(e) => onChangeSimulatedDate(e.target.value || null)}
-              />
-              {isSimulatingDate && (
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  onClick={() => onChangeSimulatedDate(null)}
-                >
-                  Reset to today
-                </Button>
-              )}
-            </div>
-          </FramePanel>
-        </Frame>
-      )}
     </section>
   );
 }
