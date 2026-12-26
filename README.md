@@ -54,7 +54,7 @@ All tabs are read and written **by header name**, so you can reorder columns or 
 | `name` | `Platinum Card` | Full display name |
 | `short_name` | `Amex Plat` | Compact label used in rows & filters |
 | `issuer` | `American Express` | Bank / issuer |
-| `owner` | `P1` | Useful for multi-player setups |
+| `owner` | — | Optional (stored in Sheet only; not displayed in UI) |
 | `status` | `active` | `active`, `closed`, or `downgraded` |
 | `open_date` | `2022-03-15` | `YYYY-MM-DD` (anchors `anniversary` resets) |
 | `annual_fee` | `895` | Used for YTD fee-offset summary |

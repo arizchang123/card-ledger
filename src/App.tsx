@@ -797,9 +797,7 @@ export function App() {
                     {selectedCard.name}
                   </h1>
                   <p className="truncate text-xs text-muted-foreground tabular-nums">
-                    {selectedCard.issuer}
-                    {selectedCard.owner ? ` · ${selectedCard.owner}` : ''} ·{' '}
-                    {formatCurrency(selectedCard.annual_fee)} AF
+                    {selectedCard.issuer} · {formatCurrency(selectedCard.annual_fee)} AF
                     {selectedCardSummary && selectedCardSummary.actionableCount > 0
                       ? ` · ${formatCurrency(selectedCardSummary.remainingAmount)} left`
                       : ''}

@@ -16,7 +16,8 @@ export interface Card {
   name: string;
   short_name: string;
   issuer: string;
-  owner: string;
+  /** Optional owner label preserved for Sheet compatibility; not shown in the UI. */
+  owner?: string;
   status: CardStatus;
   /** YYYY-MM-DD account open date (used for anniversary-based resets). */
   open_date: string;

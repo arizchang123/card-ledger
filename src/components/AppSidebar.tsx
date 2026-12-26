@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Check,
   ChevronRight,
@@ -193,13 +193,6 @@ function SidebarInner({
 }: SidebarInnerProps) {
   const isMobileDrawer = mode === 'mobile';
   const idPrefix = isMobileDrawer ? 'mobile-' : '';
-
-  const hasMultipleOwners = useMemo(() => {
-    const owners = new Set(
-      cards.map((entry) => entry.card.owner.trim().toLowerCase()).filter(Boolean),
-    );
-    return owners.size > 1;
-  }, [cards]);
 
   const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor;
   const themeLabel =
@@ -445,13 +438,6 @@ function SidebarInner({
             {cards.map((entry) => {
               const { card, actionableCount, urgentCount, remainingAmount } = entry;
               const isSelected = activeCardId === card.card_id;
-              const showOwnerTag =
-                hasMultipleOwners &&
-                Boolean(card.owner.trim()) &&
-                !card.short_name.toLowerCase().includes(card.owner.trim().toLowerCase());
-              const cardTitle = showOwnerTag
-                ? `${card.short_name} · ${card.owner.trim()}`
-                : card.short_name;
 
               if (collapsed) {
                 return (
@@ -462,7 +448,7 @@ function SidebarInner({
                           id={`${idPrefix}sidebar-card-${card.card_id}`}
                           type="button"
                           aria-current={isSelected ? 'true' : undefined}
-                          aria-label={cardTitle}
+                          aria-label={card.short_name}
                           onClick={() => handleCardClick(card.card_id)}
                           className={cn(
                             'relative mx-auto grid size-9 cursor-pointer place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
@@ -490,7 +476,7 @@ function SidebarInner({
                     </TooltipTrigger>
                     <TooltipPopup side="right" sideOffset={10}>
                       <div className="flex flex-col gap-0.5">
-                        <span className="font-medium text-foreground">{cardTitle}</span>
+                        <span className="font-medium text-foreground">{card.short_name}</span>
                         <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
                           {actionableCount > 0
                             ? `${actionableCount} left · ${formatCurrency(remainingAmount)}`
@@ -521,14 +507,7 @@ function SidebarInner({
                     style={{ backgroundColor: card.accent || 'var(--muted-foreground)' }}
                     aria-hidden="true"
                   />
-                  <span className="min-w-0 flex-1 truncate">
-                    <span>{card.short_name}</span>
-                    {showOwnerTag && (
-                      <span className="ml-1.5 text-[11px] font-normal text-muted-foreground/80">
-                        {card.owner.trim()}
-                      </span>
-                    )}
-                  </span>
+                  <span className="min-w-0 flex-1 truncate">{card.short_name}</span>
                   {actionableCount > 0 ? (
                     <span
                       className={cn(

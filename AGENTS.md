@@ -135,6 +135,7 @@ npm run build          # tsc -b && vite build (production bundle -> dist/)
   - No standalone "Add Credit" flow — cards and their credits are added via `CardDrawer` (catalog or custom) and edited in `CreditDrawer`.
   - No header date chip — date simulation lives in `SettingsDrawer` → General (with an inline banner only while simulating).
   - No row density toggle.
+  - No card Owner / Player badges, sidebar tags, or form input (and no `'P1'` default) — the optional `owner` column is preserved non-destructively in Google Sheets only.
 
 ## 7. Code Style & Git Workflow
 

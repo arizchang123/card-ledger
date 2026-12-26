@@ -203,7 +203,6 @@ function CardDrawerContent({
   const [name, setName] = useState<string>(initialEditCard?.name ?? '');
   const [shortName, setShortName] = useState<string>(initialEditCard?.short_name ?? '');
   const [issuer, setIssuer] = useState<string>(initialEditCard?.issuer ?? '');
-  const [owner, setOwner] = useState<string>(initialEditCard?.owner ?? 'P1');
   const [status, setStatus] = useState<CardStatus>(initialEditCard?.status ?? 'active');
   const [openDate, setOpenDate] = useState<string>(initialEditCard?.open_date ?? referenceDate);
   const [annualFee, setAnnualFee] = useState<string>(
@@ -258,7 +257,6 @@ function CardDrawerContent({
     setName('');
     setShortName('');
     setIssuer('');
-    setOwner('P1');
     setStatus('active');
     setOpenDate(referenceDate);
     setAnnualFee('0');
@@ -275,7 +273,6 @@ function CardDrawerContent({
     setName(card.name);
     setShortName(card.short_name);
     setIssuer(card.issuer);
-    setOwner(card.owner || 'P1');
     setStatus(card.status);
     setOpenDate(card.open_date || '');
     setAnnualFee(String(card.annual_fee ?? 0));
@@ -293,7 +290,6 @@ function CardDrawerContent({
     setName(tpl.name);
     setShortName(tpl.short_name);
     setIssuer(tpl.issuer);
-    setOwner('P1');
     setStatus('active');
     setOpenDate(referenceDate);
     setAnnualFee(String(tpl.annual_fee));
@@ -381,7 +377,6 @@ function CardDrawerContent({
           name: name.trim(),
           short_name: (shortName.trim() || name.trim()).slice(0, 28),
           issuer: issuer.trim() || 'Other',
-          owner: owner.trim() || 'P1',
           status,
           open_date: openDate.trim(),
           annual_fee: parsedFee,
@@ -405,7 +400,6 @@ function CardDrawerContent({
         name: name.trim(),
         short_name: (shortName.trim() || name.trim()).slice(0, 28),
         issuer: issuer.trim() || 'Other',
-        owner: owner.trim() || 'P1',
         status: view === 'custom' ? status : 'active',
         open_date: openDate.trim(),
         annual_fee: parsedFee,
@@ -605,11 +599,6 @@ function CardDrawerContent({
                                   <span className="truncate text-sm font-medium text-foreground">
                                     {card.name}
                                   </span>
-                                  {card.owner && (
-                                    <Badge size="sm" variant="outline" className="text-muted-foreground">
-                                      {card.owner}
-                                    </Badge>
-                                  )}
                                   {cardDiff && (
                                     <Badge
                                       size="sm"
@@ -991,19 +980,6 @@ function CardDrawerContent({
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="card-owner">Owner / Player</Label>
-                <Input
-                  id="card-owner"
-                  type="text"
-                  value={owner}
-                  onChange={(e) => setOwner(e.target.value)}
-                  placeholder="P1, P2…"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
                 <Label htmlFor="card-annual-fee">Annual Fee ($)</Label>
                 <Input
                   id="card-annual-fee"
@@ -1016,6 +992,9 @@ function CardDrawerContent({
                   onChange={(e) => setAnnualFee(e.target.value)}
                 />
               </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="card-open-date">Open Date (anniversary resets)</Label>
                 <Input
@@ -1026,9 +1005,6 @@ function CardDrawerContent({
                   onChange={(e) => handleOpenDateChange(e.target.value)}
                 />
               </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="card-af-month">AF Due Month (1–12)</Label>
                 <Input
@@ -1045,7 +1021,10 @@ function CardDrawerContent({
                   placeholder="e.g., 3"
                 />
               </div>
-              {(view === 'edit' || view === 'custom') && (
+            </div>
+
+            {(view === 'edit' || view === 'custom') && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="card-status">Status</Label>
                   <Select
@@ -1067,8 +1046,8 @@ function CardDrawerContent({
                     </SelectPopup>
                   </Select>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
 
             {view === 'edit' && status !== 'active' && (
               <p className="text-xs text-muted-foreground">
