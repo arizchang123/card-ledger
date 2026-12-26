@@ -26,6 +26,8 @@ export interface Card {
   /** Subtle muted card accent hex for visual swatching. */
   accent?: string;
   notes?: string;
+  /** Optional reference to a bundled cardCatalog.json entry for perk/fee update checks. */
+  catalog_id?: string;
 }
 
 export interface Credit {
@@ -187,3 +189,77 @@ export interface CreditGroup {
     afDueMonth?: number;
   };
 }
+
+export interface CatalogCreditTemplate {
+  template_id: string;
+  name: string;
+  category: string;
+  amount: number;
+  frequency: CreditFrequency;
+  reset_basis: ResetBasis;
+  interval_years?: number;
+  period_overrides?: string;
+  default_tracking_mode: TrackingMode;
+  default_personal_value_pct: number;
+  enrollment_required?: boolean;
+  effective_from?: string;
+  effective_to?: string;
+  match_keywords?: string[];
+  notes?: string;
+}
+
+export interface RetiredCatalogCredit {
+  template_id: string;
+  name: string;
+  ended_on: string;
+  match_keywords?: string[];
+  note?: string;
+}
+
+export interface CatalogCard {
+  catalog_id: string;
+  default_card_id: string;
+  name: string;
+  short_name: string;
+  issuer: string;
+  annual_fee: number;
+  accent: string;
+  aliases?: string[];
+  source_url: string;
+  last_verified: string;
+  notes?: string;
+  credits: CatalogCreditTemplate[];
+  retired_credits?: RetiredCatalogCredit[];
+}
+
+export interface CardCatalog {
+  schemaVersion: number;
+  catalogVersion: string;
+  lastAudited: string;
+  cards: CatalogCard[];
+}
+
+export interface CatalogCreditChange {
+  existing: Credit;
+  template: CatalogCreditTemplate;
+  changedFields: string[];
+}
+
+export interface CatalogRetiredMatch {
+  existing: Credit;
+  retired: RetiredCatalogCredit;
+}
+
+export interface CardCatalogDiff {
+  card: Card;
+  catalogCard: CatalogCard;
+  annualFeeChange?: {
+    current: number;
+    latest: number;
+  };
+  updatedCredits: CatalogCreditChange[];
+  newCredits: CatalogCreditTemplate[];
+  retiredCredits: CatalogRetiredMatch[];
+  totalChanges: number;
+}
+
