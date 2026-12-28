@@ -199,10 +199,25 @@
     font-family: var(--font-sans);
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     color-scheme: light;
+    scrollbar-gutter: stable;
   }
 
   html.dark {
     color-scheme: dark;
+  }
+
+  /* Match the reserved scrollbar gutter to the active modal backdrop so classic
+     scrollbars do not leave an unmasked strip on the right edge while locked. */
+  html:has([data-slot='dialog-backdrop'][data-open]) {
+    background-color: color-mix(in srgb, var(--color-stone-950) 32%, var(--canvas));
+  }
+
+  html.dark:has([data-slot='dialog-backdrop'][data-open]) {
+    background-color: color-mix(in srgb, black 55%, var(--canvas));
+  }
+
+  html:has([data-slot='drawer-backdrop'][data-open]) {
+    background-color: color-mix(in srgb, black 32%, var(--canvas));
   }
 
   body {
